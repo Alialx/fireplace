@@ -1,0 +1,64 @@
+# Fireplace
+
+An open-source, self-hosted agent system that maintains your software's external API integrations.
+
+Connect a repository, Fireplace maps which code depends on which APIs, watch those APIs for changes, trace if a change breaks, test repairs in isolated workspaces, and open a pull request with a verified fix. Fireplace never merges to main and only opens pull requests.
+
+## How it works
+
+| Component | Role |
+| --- | --- |
+| **Orchestrator** | Coordinates the agents and is the only part that writes to GitHub |
+| **Cartographer** | Builds the integration graph from the codebase |
+| **Sentinel** | Detects and classifies API specification changes |
+| **Simulator** | Tests integration against the new contract |
+| **Researcher** | Finds migration strategies in documentation and past repairs |
+| **Repair agents** | Each try a different fix in a separate workspace |
+| **Verifier** | Tests every fix in a clean workspace and selects one that passes |
+
+If no fix passes, Fireplace reports the failure and opens no pull request.
+
+Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. Both are designed to be replaceable, with Docker and pgvector. PostgreSQL stores the graph and history.
+
+The [project brief](docs/PROJECT_BRIEF.md) covers the architecture, security model and dependencies in depth.
+
+## Repository layout
+
+```text
+agent/      Specialist agent runner and shared contracts 
+backend/    API, Orchestrator, runtime and memory interfaces, SQL schema 
+web/        Dashboard 
+deploy/     Local PostgreSQL with Docker Compose
+examples/   A small API with a breaking change, and a project it breaks
+docs/       Project brief
+```
+
+## Development
+
+Python 3.12 or later, [uv](https://docs.astral.sh/uv/), Node.js and [pnpm](https://pnpm.io).
+
+Run these from the repository root
+
+```sh
+uv sync
+uv run pytest
+uv run ruff check .
+uv run mypy
+uv run uvicorn fireplace.api.app:app --reload
+```
+
+In a second terminal, start the dashboard
+
+```sh
+cd web
+pnpm install
+pnpm dev
+```
+
+### Configuration
+
+Copy `.env.example` to `.env`. To start a local PostgreSQL with the schema loaded:
+
+```sh
+docker compose --env-file .env -f deploy/docker-compose.yml up -d
+```

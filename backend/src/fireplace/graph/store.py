@@ -1,0 +1,163 @@
+"""Saves the Integration Graph and detected changes in PostgreSQL."""
+
+import hashlib
+import json
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID
+
+from psycopg import Connection
+from psycopg.types.json import Jsonb
+
+from fireplace_agent.contracts import ApiChange, GraphEdge, GraphNode, RepositoryMap
+
+
+def _id(connection: Connection[Any], query: str, values: Sequence[Any]) -> UUID:
+    row = connection.execute(query.encode(), values).fetchone()
+    assert row is not None
+    result: UUID = row[0]
+    return result
+
+
+def save_repository(connection: Connection[Any], full_name: str, installation_id: int) -> UUID:
+    return _id(
+        connection,
+        "insert into repositories (full_name, github_installation_id, default_branch)"
+        " values (%s, %s, 'main')"
+        " on conflict (full_name) do update set full_name = excluded.full_name returning id",
+        [full_name, installation_id],
+    )
+
+
+def _save_node(connection: Connection[Any], repository_id: UUID, node: GraphNode) -> UUID:
+    return _id(
+        connection,
+        "insert into graph_nodes (repository_id, kind, key) values (%s, %s, %s)"
+        " on conflict (repository_id, kind, key) do update set key = excluded.key returning id",
+        [repository_id, node.kind, node.key],
+    )
+
+
+def _save_edge(
+    connection: Connection[Any],
+    repository_id: UUID,
+    ids: dict[GraphNode, UUID],
+    edge: GraphEdge,
+    commit_sha: str,
+) -> None:
+    location = edge.location
+    connection.execute(
+        "insert into graph_edges (repository_id, source_id, target_id, kind, confidence,"
+        " commit_sha, source_path, source_line) values (%s, %s, %s, %s, %s, %s, %s, %s)",
+        [
+            repository_id,
+            ids[edge.source],
+            ids[edge.target],
+            edge.kind,
+            edge.confidence,
+            commit_sha,
+            location.path if location else None,
+            location.line if location else None,
+        ],
+    )
+
+
+def save_map(
+    connection: Connection[Any], repository_id: UUID, result: RepositoryMap, commit_sha: str
+) -> None:
+    """Add new relationships and close ones that are gone, keeping their history."""
+    ids = {node: _save_node(connection, repository_id, node) for node in result.nodes}
+    current = {
+        (row[1], row[2], row[3]): row[0]
+        for row in connection.execute(
+            "select id, source_id, target_id, kind from graph_edges"
+            " where repository_id = %s and valid_to is null and kind = any(%s)",
+            [repository_id, ["uses", "contains", "calls", "depends_on", "validates"]],
+        )
+    }
+    seen = set()
+    for edge in result.edges:
+        key = (ids[edge.source], ids[edge.target], edge.kind)
+        seen.add(key)
+        if key not in current:
+            _save_edge(connection, repository_id, ids, edge, commit_sha)
+    gone = [edge_id for key, edge_id in current.items() if key not in seen]
+    connection.execute("update graph_edges set valid_to = now() where id = any(%s)", [gone])
+
+
+def save_spec(
+    connection: Connection[Any],
+    repository_id: UUID,
+    provider: str,
+    url: str,
+    document: dict[str, Any],
+) -> UUID:
+    """Store a specification version, or return the stored one if it hasn't changed."""
+    spec_id = _id(
+        connection,
+        "insert into api_specs (repository_id, provider, url, last_checked_at)"
+        " values (%s, %s, %s, now()) on conflict (repository_id, url)"
+        " do update set last_checked_at = now() returning id",
+        [repository_id, provider, url],
+    )
+    text = json.dumps(document, sort_keys=True, default=str)
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    row = connection.execute(
+        "select id from api_spec_versions where spec_id = %s and content_sha256 = %s",
+        [spec_id, digest],
+    ).fetchone()
+    if row:
+        existing: UUID = row[0]
+        return existing
+    return _id(
+        connection,
+        "insert into api_spec_versions (spec_id, content_sha256, document)"
+        " values (%s, %s, %s) returning id",
+        [spec_id, digest, Jsonb(json.loads(text))],
+    )
+
+
+def open_investigation(
+    connection: Connection[Any],
+    repository_id: UUID,
+    versions: tuple[UUID, UUID],
+    changes: Sequence[ApiChange],
+    affected: Sequence[tuple[ApiChange, GraphNode, float]],
+    commit_sha: str,
+) -> UUID:
+    """Record breaking changes and the code they affect. Safe to repeat for one commit."""
+    row = connection.execute(
+        "select i.id from investigations i"
+        " join investigation_changes ic on ic.investigation_id = i.id"
+        " join api_changes c on c.id = ic.change_id"
+        " where i.repository_id = %s and i.base_commit_sha = %s"
+        " and c.old_version_id = %s and c.new_version_id = %s limit 1",
+        [repository_id, commit_sha, *versions],
+    ).fetchone()
+    if row:
+        existing: UUID = row[0]
+        return existing
+    investigation = _id(
+        connection,
+        "insert into investigations (repository_id, base_commit_sha, status, finished_at)"
+        " values (%s, %s, %s, case when %s then null else now() end) returning id",
+        [repository_id, commit_sha, "open" if affected else "no_impact", bool(affected)],
+    )
+    for change in changes:
+        change_id = _id(
+            connection,
+            "insert into api_changes (old_version_id, new_version_id, operation, rule_id,"
+            " breaking, description) values (%s, %s, %s, %s, %s, %s) returning id",
+            [*versions, change.operation, change.rule_id, change.breaking, change.description],
+        )
+        connection.execute(
+            "insert into investigation_changes values (%s, %s)", [investigation, change_id]
+        )
+        source = GraphNode(kind="change", key=str(change_id))
+        ids = {source: _save_node(connection, repository_id, source)}
+        for affected_change, node, confidence in affected:
+            if affected_change == change:
+                ids[node] = _save_node(connection, repository_id, node)
+                edge = GraphEdge(source=source, target=node, kind="affects", confidence=confidence)
+                _save_edge(connection, repository_id, ids, edge, commit_sha)
+    return investigation

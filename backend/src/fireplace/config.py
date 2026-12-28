@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     sprites_token: SecretStr | None = Field(None, alias="SPRITES_TOKEN")
     pinecone_api_key: SecretStr | None = Field(None, alias="PINECONE_API_KEY")
     pinecone_index: str = Field("fireplace", alias="PINECONE_INDEX")
+    oasdiff_path: str | None = Field(None, alias="OASDIFF_PATH")
     model_provider: Literal["anthropic", "openrouter"] = Field(
         "anthropic", alias="FIREPLACE_MODEL_PROVIDER"
     )

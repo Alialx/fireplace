@@ -3,6 +3,7 @@ name = "fireplace-agent"
 version = "0.0.0"
 description = "Specialist agent runner and the contracts it shares with the Orchestrator"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
   "httpx",
   "pydantic",

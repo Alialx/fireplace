@@ -3,6 +3,7 @@ name = "fireplace"
 version = "0.0.0"
 description = "Fireplace API and Orchestrator"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
   "fastapi",
   "fireplace-agent",

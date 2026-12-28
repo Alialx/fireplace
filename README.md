@@ -62,3 +62,7 @@ Copy `.env.example` to `.env`. To start a local PostgreSQL with the schema loade
 ```sh
 docker compose --env-file .env -f deploy/docker-compose.yml up -d
 ```
+
+## Licence
+
+Fireplace is available under the [MIT License](LICENSE).

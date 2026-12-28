@@ -143,3 +143,17 @@ create table jobs (
 );
 
 create index jobs_ready on jobs (run_after) where status = 'queued';
+
+-- Hosts such as Supabase can expose the public schema through a web API. With row-level
+-- security on and no policies, only the tables' owner can read or write rows.
+alter table repositories enable row level security;
+alter table graph_nodes enable row level security;
+alter table graph_edges enable row level security;
+alter table api_specs enable row level security;
+alter table api_spec_versions enable row level security;
+alter table api_changes enable row level security;
+alter table investigations enable row level security;
+alter table investigation_changes enable row level security;
+alter table repair_candidates enable row level security;
+alter table memory_records enable row level security;
+alter table jobs enable row level security;

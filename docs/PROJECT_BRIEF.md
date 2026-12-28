@@ -39,7 +39,7 @@ flowchart TB
     end
     RT --> WS
     Sent -- allowlisted --> Specs[API specifications]
-    WS -- credential kept outside --> LLM[Models: OpenRouter]
+    WS -- credential kept outside --> LLM[Models: Claude API or OpenRouter]
 ```
 
 | Component | Location | Responsibility |
@@ -148,7 +148,7 @@ Semantic memory stores API documentation, code context, past changes and their i
 
 ## Execution runtime
 
-The `Runtime` interface has five operations: `create`, `exec`, `checkpoint`, `fork` and `destroy`.
+The `Runtime` interface has six operations: `create`, `exec`, `write_file`, `checkpoint`, `fork` and `destroy`.
 
 ### Fly.io Sprites
 
@@ -170,7 +170,7 @@ For ordinary self-hosting. Checkpoints are committed images and forks are new co
 
 - **GitHub access:** only the Orchestrator holds GitHub App credentials, and uses short-lived installation tokens. The App needs read access to metadata and write access to contents and pull requests. Workspaces never receive a write token.
 - **Network:** workspaces can reach only an allowlist, such as package registries, registered specifications and the model endpoint. Sprites enforce it outside the virtual machine. An allowlist limits destinations, not what is sent to them, so it is kept narrow.
-- **Model credentials:** the OpenRouter key stays outside workspaces, and calls pass through a connector or proxy that adds it.
+- **Model credentials:** the model provider's key stays outside workspaces, and calls pass through a connector or proxy that adds it.
 - **Prompt injection:** text in code, specifications or documentation can try to steer an agent. Agents have no write credentials, their output is validated, patches are checked in a clean workspace, and a person reviews the result.
 - **Specification URLs:** requests to private and link-local addresses are refused, and response size and time are limited.
 - **Webhooks:** signatures are checked before a payload is used.
@@ -214,7 +214,7 @@ The API, worker and dashboard are separate processes in all three.
 | PostgreSQL | Graph, history and job queue | Yes | Supabase or any PostgreSQL host |
 | Fly.io Sprites | Isolated execution | Default runtime | Docker |
 | Pinecone | Semantic memory | Default store | pgvector |
-| OpenRouter | Model access | Yes | None planned |
+| Claude API | Model access | Default provider | OpenRouter |
 | GitHub App | Repository access, webhooks, pull requests | Yes | None planned |
 | Sentry | Fireplace's own error monitoring | No | Leave unset |
 
@@ -225,9 +225,9 @@ The API, worker and dashboard are separate processes in all three.
 | FastAPI, Uvicorn | HTTP API |
 | Pydantic, pydantic-settings | Contracts and configuration |
 | psycopg | PostgreSQL access |
-| HTTPX | GitHub, OpenRouter and specification requests |
+| anthropic | Claude API client |
+| HTTPX | Sprites, GitHub, OpenRouter and specification requests |
 | PyJWT | GitHub App authentication |
-| sprites-py 0.9.0 or later | Sprites 2 client |
 | pinecone | Pinecone client |
 | tree-sitter and its Python and TypeScript grammars | Code analysis |
 | PyYAML | Reading OpenAPI documents |

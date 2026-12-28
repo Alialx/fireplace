@@ -29,5 +29,6 @@ src = ["backend/src", "agent/src", "examples/demo_consumer/src"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
+plugins = ["pydantic.mypy"]
 strict = true
 files = ["backend/src", "agent/src"]

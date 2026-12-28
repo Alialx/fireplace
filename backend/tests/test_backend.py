@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from fireplace import check
 from fireplace.api.app import app
 from fireplace.config import Settings
 from fireplace.graph.models import EdgeKind, NodeKind
@@ -35,3 +36,14 @@ def test_fusion_prefers_records_found_by_both_searches() -> None:
     a, b, c = (MemoryHit(MemoryRecord(i, "lesson", i), 1.0) for i in "abc")
     fused = reciprocal_rank_fusion([[a, b], [c, b]])
     assert [hit.record.record_id for hit in fused] == ["b", "a", "c"]
+
+
+def test_connection_check_never_prints_secrets(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def leaky(settings: Settings) -> str:
+        raise RuntimeError("password=hunter2")
+
+    monkeypatch.setattr(check, "CHECKS", {"database": leaky})
+    assert check.main() == 1
+    assert capsys.readouterr().out == "FAIL  database: RuntimeError\n"

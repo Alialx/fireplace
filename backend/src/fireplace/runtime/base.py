@@ -21,11 +21,14 @@ class Runtime(Protocol):
         name: str,
         argv: Sequence[str],
         *,
-        stdin: str | None = None,
+        cwd: str | None = None,
         timeout_seconds: float = 300,
     ) -> ExecResult:
         """Run a command and return its result, including a non-zero exit code."""
         ...
+
+    async def write_file(self, name: str, path: str, data: bytes) -> None:
+        """Write a file at an absolute path, creating missing directories."""
 
     async def checkpoint(self, name: str) -> str:
         """Save the workspace's files and return a checkpoint ID."""

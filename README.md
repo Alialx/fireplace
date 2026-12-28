@@ -57,11 +57,20 @@ pnpm dev
 
 ### Configuration
 
-Copy `.env.example` to `.env`. To start a local PostgreSQL with the schema loaded:
+Copy `.env.example` to `.env` and fill in a PostgreSQL URL, a Pinecone key, a [Sprites](https://docs.fly.io/sprites) token and a Claude API or OpenRouter key. To run PostgreSQL locally, set `POSTGRES_PASSWORD` and start it with:
 
 ```sh
 docker compose --env-file .env -f deploy/docker-compose.yml up -d
 ```
+
+Then create the tables and search index, and check each connection:
+
+```sh
+uv run python -m fireplace.setup
+uv run python -m fireplace.check
+```
+
+The check sends one very short request to the Claude API. It never prints your keys.
 
 ## Licence
 

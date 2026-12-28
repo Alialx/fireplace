@@ -1,0 +1,7 @@
+*
+!app
+!components
+!next.config.ts
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json

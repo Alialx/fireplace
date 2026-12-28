@@ -46,6 +46,32 @@ class ApiChange(Contract):
     rule_id: str
     breaking: bool
     description: str
+    field: str | None = None
+
+
+class GraphNode(Contract):
+    kind: str
+    key: str
+
+
+class GraphEdge(Contract):
+    source: GraphNode
+    target: GraphNode
+    kind: str
+    confidence: float = Field(default=1, ge=0, le=1)
+    location: CodeLocation | None = None
+
+
+class RepositoryMap(Contract):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    unresolved: list[CodeLocation] = Field(default_factory=list)
+
+
+class Impact(Contract):
+    node: GraphNode
+    confidence: float
+    direct: bool
 
 
 class CheckResult(Contract):

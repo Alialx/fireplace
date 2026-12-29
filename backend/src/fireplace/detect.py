@@ -6,15 +6,20 @@ uv run python -m fireplace.detect REPOSITORY OLD_SPEC NEW_SPEC [--provider NAME]
 import argparse
 import asyncio
 import hashlib
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+from uuid import UUID
 
 import psycopg
+from psycopg import Connection
 
 from fireplace.config import Settings
 from fireplace.graph import store
 from fireplace.orchestrator.simulate import simulate
 from fireplace.runtime.sprites import SpritesRuntime
 from fireplace_agent import openapi
+from fireplace_agent.contracts import ApiChange, CodeLocation, GraphNode
 from fireplace_agent.impact import trace
 from fireplace_agent.roles.cartographer import map_repository
 from fireplace_agent.roles.sentinel import compare
@@ -30,25 +35,33 @@ def fingerprint(repository: Path) -> str:
     return f"local-{digest.hexdigest()[:16]}"
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="fireplace.detect")
-    parser.add_argument("repository", type=Path)
-    parser.add_argument("old", type=Path)
-    parser.add_argument("new", type=Path)
-    parser.add_argument("--provider", default="demo")
-    parser.add_argument("--simulate", action="store_true", help="also run the tests in a Sprite")
-    options = parser.parse_args()
-    settings = Settings()
-    if settings.database_url is None:
-        raise SystemExit("FIREPLACE_DATABASE_URL is not set")
+@dataclass(frozen=True)
+class Detection:
+    repository_id: UUID
+    investigation_id: UUID | None
+    changes: list[ApiChange]
+    affected: list[tuple[ApiChange, GraphNode, float]]
+    contract: list[dict[str, Any]]
+    unresolved: list[CodeLocation]
 
-    old, new = openapi.load(options.old), openapi.load(options.new)
-    changes = [
-        change
-        for change in compare(options.old, options.new, options.provider, settings.oasdiff_path)
-        if change.breaking
-    ]
-    graph = map_repository(options.repository, old, options.provider)
+
+def detect(
+    connection: Connection[Any],
+    settings: Settings,
+    *,
+    name: str,
+    installation_id: int,
+    root: Path,
+    commit: str,
+    old_path: Path,
+    new_path: Path,
+    provider: str,
+) -> Detection:
+    """Map the code, compare the specifications, trace the impact and save all of it."""
+    old, new = openapi.load(old_path), openapi.load(new_path)
+    compared = compare(old_path, new_path, provider, settings.oasdiff_path)
+    changes = [change for change in compared if change.breaking]
+    graph = map_repository(root, old, provider)
     affected = [
         (change, impact.node, impact.confidence)
         for change in changes
@@ -62,33 +75,56 @@ def main() -> None:
     for location in graph.unresolved:
         print(f"  could not resolve the URL at {location.path}:{location.line}")
 
-    commit = fingerprint(options.repository)
-    with psycopg.connect(settings.database_url.get_secret_value()) as connection:
-        name = f"local/{options.repository.resolve().name}"
-        repository_id = store.save_repository(connection, name, 0)
-        store.save_map(connection, repository_id, graph, commit)
-        # Both versions belong to one API, so they share the address of the old one.
-        url = options.old.resolve().as_uri()
-        versions = (
-            store.save_spec(connection, repository_id, options.provider, url, old),
-            store.save_spec(connection, repository_id, options.provider, url, new),
+    repository_id = store.save_repository(connection, name, installation_id)
+    store.save_map(connection, repository_id, graph, commit)
+    # Both versions belong to one API, so they share the address of the old one.
+    url = old_path.resolve().as_uri()
+    versions = (
+        store.save_spec(connection, repository_id, provider, url, old),
+        store.save_spec(connection, repository_id, provider, url, new),
+    )
+    investigation = None
+    if changes:
+        investigation = store.open_investigation(
+            connection, repository_id, versions, changes, affected, commit
         )
-        if changes:
-            investigation = store.open_investigation(
-                connection, repository_id, versions, changes, affected, commit
-            )
-            print(f"saved     investigation {investigation}")
+    contract = build_contract(old, new)
+    return Detection(repository_id, investigation, changes, affected, contract, graph.unresolved)
 
-    if options.simulate and affected:
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="fireplace.detect")
+    parser.add_argument("repository", type=Path)
+    parser.add_argument("old", type=Path)
+    parser.add_argument("new", type=Path)
+    parser.add_argument("--provider", default="demo")
+    parser.add_argument("--simulate", action="store_true", help="also run the tests in a Sprite")
+    options = parser.parse_args()
+    settings = Settings()
+    if settings.database_url is None:
+        raise SystemExit("FIREPLACE_DATABASE_URL is not set")
+    with psycopg.connect(settings.database_url.get_secret_value()) as connection:
+        found = detect(
+            connection,
+            settings,
+            name=f"local/{options.repository.resolve().name}",
+            installation_id=0,
+            root=options.repository,
+            commit=fingerprint(options.repository),
+            old_path=options.old,
+            new_path=options.new,
+            provider=options.provider,
+        )
+    print(f"saved     investigation {found.investigation_id}")
+
+    if options.simulate and found.affected:
         if settings.sprites_token is None:
             raise SystemExit("SPRITES_TOKEN is not set")
         token = settings.sprites_token.get_secret_value()
 
         async def run() -> None:
             async with SpritesRuntime(token) as runtime:
-                outcome, result = await simulate(
-                    runtime, options.repository, build_contract(old, new)
-                )
+                outcome, result = await simulate(runtime, options.repository, found.contract)
                 print(f"simulated {outcome}")
                 print("\n".join(f"  {line}" for line in result.stdout.splitlines()[-4:]))
 

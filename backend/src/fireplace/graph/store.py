@@ -62,10 +62,35 @@ def _save_edge(
     )
 
 
+def _edges_of_other_apis(
+    connection: Connection[Any], repository_id: UUID, provider: str
+) -> set[UUID]:
+    """Current edges that touch an endpoint of another provider, or a field of one."""
+    rows = connection.execute(
+        "with others as (select n.id, n.key from graph_edges e"
+        "  join graph_nodes p on p.id = e.source_id and p.kind = 'provider' and p.key <> %s"
+        "  join graph_nodes n on n.id = e.target_id and n.kind = 'endpoint'"
+        "  where e.repository_id = %s and e.valid_to is null)"
+        " select e.id from graph_edges e join graph_nodes x on x.id in (e.source_id, e.target_id)"
+        " join others o on x.id = o.id or (x.kind = 'field' and starts_with(x.key, o.key || '#'))"
+        " where e.repository_id = %s and e.valid_to is null",
+        [provider, repository_id, repository_id],
+    )
+    return {row[0] for row in rows}
+
+
 def save_map(
-    connection: Connection[Any], repository_id: UUID, result: RepositoryMap, commit_sha: str
+    connection: Connection[Any],
+    repository_id: UUID,
+    result: RepositoryMap,
+    commit_sha: str,
+    provider: str,
 ) -> None:
-    """Add new relationships and close ones that are gone, keeping their history."""
+    """Add new relationships and close ones that are gone, keeping their history.
+
+    A map covers one provider, so it says nothing about the repository's other APIs.
+    """
+    others = _edges_of_other_apis(connection, repository_id, provider)
     ids = {node: _save_node(connection, repository_id, node) for node in result.nodes}
     current = {
         (row[1], row[2], row[3]): row[0]
@@ -81,7 +106,9 @@ def save_map(
         seen.add(key)
         if key not in current:
             _save_edge(connection, repository_id, ids, edge, commit_sha)
-    gone = [edge_id for key, edge_id in current.items() if key not in seen]
+    gone = [
+        edge_id for key, edge_id in current.items() if key not in seen and edge_id not in others
+    ]
     connection.execute("update graph_edges set valid_to = now() where id = any(%s)", [gone])
 
 
@@ -100,6 +127,11 @@ def save_spec(
         " do update set last_checked_at = now() returning id",
         [repository_id, provider, url],
     )
+    return save_version(connection, spec_id, document)
+
+
+def save_version(connection: Connection[Any], spec_id: UUID, document: dict[str, Any]) -> UUID:
+    """Store a version of a specification, or return the stored one with the same content."""
     text = json.dumps(document, sort_keys=True, default=str)
     digest = hashlib.sha256(text.encode()).hexdigest()
     row = connection.execute(
@@ -115,6 +147,38 @@ def save_spec(
         " values (%s, %s, %s) returning id",
         [spec_id, digest, Jsonb(json.loads(text))],
     )
+
+
+def load_version(connection: Connection[Any], version: UUID) -> dict[str, Any]:
+    row = connection.execute(
+        "select document from api_spec_versions where id = %s", [version]
+    ).fetchone()
+    if row is None:
+        raise ValueError("the specification version no longer exists")
+    document: dict[str, Any] = row[0]
+    return document
+
+
+def may_repair(connection: Connection[Any], repository_id: UUID) -> bool:
+    row = connection.execute(
+        "select auto_repair from repositories where id = %s", [repository_id]
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def find_repair(
+    connection: Connection[Any], repository_id: UUID, versions: tuple[UUID, UUID]
+) -> int | None:
+    """The pull request already opened for this change, at any commit of the repository."""
+    row = connection.execute(
+        "select i.pull_request_number from investigations i"
+        " join investigation_changes ic on ic.investigation_id = i.id"
+        " join api_changes c on c.id = ic.change_id"
+        " where i.repository_id = %s and i.pull_request_number is not null"
+        " and c.old_version_id = %s and c.new_version_id = %s limit 1",
+        [repository_id, *versions],
+    ).fetchone()
+    return row[0] if row else None
 
 
 def open_investigation(

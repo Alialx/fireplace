@@ -89,7 +89,7 @@ CHECKS: dict[str, Callable[[Settings], str]] = {
 }
 
 
-def describe(error: Exception) -> str:
+def describe(error: BaseException) -> str:
     """Names the failure without its message, which can contain connection details."""
     status = getattr(error, "status_code", None) or getattr(error, "status", None)
     return type(error).__name__ + (f" (HTTP {status})" if status else "")

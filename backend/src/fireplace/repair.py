@@ -12,9 +12,9 @@ import tarfile
 import tempfile
 import uuid
 from collections.abc import Awaitable, Callable, Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import anthropic
@@ -42,6 +42,17 @@ from fireplace_agent.roles.cartographer import function_sources
 
 LESSONS = "lessons"
 Attempt = Callable[[Runtime, str, Strategy, str, Collection[str]], Awaitable[RepairCandidate]]
+
+
+class BranchMoved(Exception):
+    """The default branch changed during the repair, so the result may no longer fit."""
+
+
+@dataclass(frozen=True)
+class Report:
+    status: Literal["no_change", "no_impact", "reported", "printed", "pull_request", "unresolved"]
+    affected: list[str] = field(default_factory=list)
+    pull_request: str | None = None
 
 
 @dataclass(frozen=True)
@@ -238,9 +249,12 @@ async def repair(
     *,
     local: bool = False,
     dry_run: bool = False,
-) -> str | None:
-    """Returns the pull request's address, or None if none was opened.
+    versions: tuple[UUID, UUID] | None = None,
+    report_only: bool = False,
+) -> Report:
+    """Find what an API change breaks, and open a pull request with a verified repair.
 
+    With `report_only` it stops before the repair, so no model is called and nothing is run.
     A local folder, or a dry run, gets the selected patch printed instead of a pull request.
     """
     required = (
@@ -286,17 +300,18 @@ async def repair(
                 old_path=old,
                 new_path=new,
                 provider=provider,
+                versions=versions,
             )
         investigation = found.investigation_id
         if investigation is None:
             print("nothing to repair")
-            return None
+            return Report("no_change")
         repair_branch = f"fireplace/{investigation.hex[:12]}"
-        if repository and not dry_run:
+        if repository and not dry_run and not report_only:
             existing = repository.find_pull_request(repair_branch)
             if existing:
                 print(f"already {existing['state']}: {existing['html_url']}")
-                return str(existing["html_url"])
+                return Report("pull_request", pull_request=str(existing["html_url"]))
 
         memory = PineconeMemory(pinecone, settings.pinecone_index)
         query = "; ".join(change.description for change in found.changes)
@@ -318,7 +333,18 @@ async def repair(
             print(f"recalled  {number}. {hit.record.text} (Pinecone)")
         if not found.affected and not related:
             print("no affected code found")
-            return None
+            return Report("no_impact")
+        affected = affected_keys(found, related)
+        if related and not found.affected:
+            # Saved as having no impact, because only the code search found some.
+            connection.execute(
+                "update investigations set status = 'open', finished_at = null"
+                " where id = %s and status = 'no_impact'",
+                [investigation],
+            )
+        if report_only:
+            print("reported  repairs are not allowed for this repository yet")
+            return Report("reported", affected)
 
         row = connection.execute("select coalesce(sum(cost_usd), 0) from model_usage").fetchone()
         remaining = settings.total_budget_usd - float(row[0] if row else 0)
@@ -380,13 +406,12 @@ async def repair(
         if repository is None or dry_run:
             if chosen:
                 print(f"\n{chosen.candidate.patch}")
-            return None
+            return Report("printed" if chosen else "unresolved", affected)
 
         url = None
         if chosen:
             if repository.head(branch) != commit:
-                print(f"{branch} moved during the repair; run it again")
-                return None
+                raise BranchMoved(f"{branch} moved during the repair; run it again")
             title = f"Repair {provider} API integration"
             pull = repository.open_pull_request(
                 branch=repair_branch,
@@ -406,7 +431,7 @@ async def repair(
                 if chosen
                 else ["unresolved", None, None, investigation],
             )
-        return url
+        return Report("pull_request" if chosen else "unresolved", affected, url)
 
 
 def main() -> None:
@@ -418,17 +443,20 @@ def main() -> None:
     parser.add_argument("--local", action="store_true", help="repair a folder, print the patch")
     parser.add_argument("--dry-run", action="store_true", help="print the patch, open nothing")
     options = parser.parse_args()
-    asyncio.run(
-        repair(
-            Settings(),
-            options.repository,
-            options.old,
-            options.new,
-            options.provider,
-            local=options.local,
-            dry_run=options.dry_run,
+    try:
+        asyncio.run(
+            repair(
+                Settings(),
+                options.repository,
+                options.old,
+                options.new,
+                options.provider,
+                local=options.local,
+                dry_run=options.dry_run,
+            )
         )
-    )
+    except BranchMoved as error:
+        raise SystemExit(str(error)) from None
 
 
 if __name__ == "__main__":

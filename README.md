@@ -1,10 +1,8 @@
 # Fireplace
 
-An open-source, self-hosted agent system that maintains your software's external API integrations.
+An multi-agent system that maintains your software's external API integrations.
 
-Connect a repository, Fireplace maps which code depends on which APIs, watch those APIs for changes, trace if a change breaks, test repairs in isolated workspaces, and open a pull request with a verified fix. Fireplace never merges to main and only opens pull requests.
-
-> **Status: early.** Fireplace can detect removed, renamed, moved and retyped response fields in a Python project, repair the code and open a pull request. It can also watch specifications on a schedule. The dashboard and other languages are still to come. See the [build log](docs/BUILD_LOG.md).
+Connect a repository, Fireplace maps which code depends on which APIs, watch those APIs for changes, trace if a change breaks, test repairs in isolated workspaces, and opens a pull request with a verified fix. Fireplace never merges to main and only opens pull requests.
 
 ## How it works
 
@@ -20,7 +18,7 @@ Connect a repository, Fireplace maps which code depends on which APIs, watch tho
 
 If no fix passes, Fireplace reports the failure and opens no pull request.
 
-Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. Both sit behind interfaces, so that Docker and pgvector can be added later. PostgreSQL stores the graph and history.
+Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. PostgreSQL stores the graph and history, inside the same Sprite as Fireplace.
 
 The [project brief](docs/PROJECT_BRIEF.md) covers the architecture, security model and dependencies in depth.
 
@@ -30,10 +28,51 @@ The [project brief](docs/PROJECT_BRIEF.md) covers the architecture, security mod
 agent/      Specialist agent roles and shared contracts 
 backend/    API, Orchestrator, runtime and memory interfaces, SQL schema 
 web/        Dashboard 
-deploy/     Local PostgreSQL with Docker Compose
+deploy/     Setup script for a Sprite
 examples/   A small API with a breaking change, and a project it breaks
 docs/       Project brief and build log
 ```
+
+## Try it yourself
+
+Fireplace runs in one Sprite, together with its database. There is nothing to install except [flyctl](https://fly.io/docs/flyctl/install/), and your Claude, Pinecone and GitHub credentials stay in your Fly.io dashboard.
+
+1. **Add three connectors.** In the Fly.io dashboard, open your organization's **Connectors**. Add Anthropic and Pinecone with an API key, and GitHub by signing in. Set the name prefix of all three to `fireplace-gateway-`. Don't use `fireplace-`, because the Sprites that run repository code would match it.
+2. **Fork the example.** [fireplace-example](https://github.com/Alialx/fireplace-example) is a small bookshop that relies on eight made-up APIs. [This pull request](https://github.com/Alialx/fireplace-example/pull/1) is what Fireplace opened there.
+3. **Create a token.** Fireplace uses it to create and delete the Sprites that test repairs:
+
+   ```sh
+   fly tokens create sprites --name fireplace --name-prefix fireplace- --expiry 720h
+   ```
+
+4. **Create the Sprite and open it:**
+
+   ```sh
+   fly sprites create fireplace-gateway-main --skip-console
+   fly sprites console -s fireplace-gateway-main
+   ```
+
+5. **Set up Fireplace inside it.** The script asks for the token and the name of your fork, such as `you/fireplace-example`, installs everything and checks each connection:
+
+   ```sh
+   git clone https://github.com/Alialx/fireplace.git && cd fireplace
+   bash deploy/setup-sprite.sh
+   ```
+
+6. **Repair it.** Here the Payments API changes. This opens a pull request in your fork. Add `--dry-run` to only print the patch:
+
+   ```sh
+   uv run python -m fireplace.repair you/fireplace-example --provider payments \
+     examples/bookshop_api/payments.v1.yaml examples/bookshop_api/payments.v2.yaml
+   ```
+
+   The shipping, customers, inventory and exchange APIs have a breaking version too. The new catalogue version breaks nothing, so Fireplace leaves it alone.
+
+A repair needs two more Sprites while it runs. The [spending limits](.env.example) for Claude are $0.10 per run and $1.00 in total.
+
+The GitHub connector can reach every repository of the account that set it up. Fireplace's own code limits it to the ones you list. To let GitHub enforce that limit, use a GitHub App instead: set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY_PATH`.
+
+Deleting the Sprite deletes the database with it. Lessons from past repairs stay in Pinecone.
 
 ## Development
 
@@ -57,45 +96,11 @@ pnpm install
 pnpm dev
 ```
 
-### Configuration
+Outside a Sprite there are no connectors. To run repairs from your own computer, copy `.env.example` to `.env` and set a Sprites token, the URL of a PostgreSQL database, and your own keys. Then create the tables and check each connection with `uv run python -m fireplace.setup` and `uv run python -m fireplace.check`.
 
-Copy `.env.example` to `.env` and fill in a PostgreSQL URL, a Pinecone key, a [Sprites](https://docs.fly.io/sprites) token and a Claude API key. To run PostgreSQL locally, set `POSTGRES_PASSWORD` and start it with:
+### More commands
 
-```sh
-docker compose --env-file .env -f deploy/docker-compose.yml up -d
-```
-
-Then create the tables and search index, and check each connection:
-
-```sh
-uv run python -m fireplace.setup
-uv run python -m fireplace.check
-```
-
-The check sends one very short request to the Claude API. It never prints your keys.
-
-#### Use connectors instead of keys
-
-Fireplace can reach Claude and Pinecone through [Sprites connectors](https://docs.fly.io/sprites/concepts/connectors), which hold the keys for you:
-
-1. In the Fly.io dashboard, open your organization's **Connectors**. Add Anthropic and Pinecone, and set the name prefix of both to `fireplace-gateway-`. Don't use `fireplace-`, because the Sprites that run repository code would match it.
-2. Create the gateway Sprite with your own login: `fly sprites create fireplace-gateway-main --skip-console`
-3. Set `FIREPLACE_GATEWAY_SPRITE=fireplace-gateway-main`. The Claude and Pinecone keys can now stay empty.
-
-GitHub can use a connector too, instead of a GitHub App. Give it the same name prefix, then set:
-
-```sh
-FIREPLACE_GITHUB=connector
-FIREPLACE_GITHUB_REPOSITORIES=OWNER/NAME,OWNER/OTHER
-```
-
-Pull requests then come from the account that set up the connector. That connection can reach every repository of the account, and only Fireplace's own code limits it to your list. A GitHub App is stricter, so it stays the default.
-
-`fireplace.check` shows whether each service is reached by connector or by key. Creating the search index still needs a Pinecone key, one time.
-
-### Try it
-
-These need [oasdiff](https://github.com/oasdiff/oasdiff). To see what the example API change breaks, with the tests run in a Sprite:
+These need [oasdiff](https://github.com/oasdiff/oasdiff), which the setup script installs. To see what the example API change breaks, with the tests run in a Sprite:
 
 ```sh
 uv run python -m fireplace.detect examples/demo_consumer examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --simulate
@@ -107,43 +112,9 @@ To repair the harder example, which has three breaking changes and a URL built a
 uv run python -m fireplace.repair examples/orders_consumer examples/demo_api/orders.v1.yaml examples/demo_api/orders.v2.yaml --local
 ```
 
-To repair a GitHub repository that holds a copy of `examples/demo_consumer`, install your GitHub App on it and run:
-
-```sh
-uv run python -m fireplace.repair OWNER/NAME examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml
-```
-
 Add `--dry-run` to print the patch without opening a pull request, or `--export FILE` to also save the whole run as JSON. The file includes your source code.
 
 Repairs use the Claude API, within the spending limits set in `.env`.
-
-### Run the agent on Fly.io
-
-The agent can run on a temporary [Fly.io](https://fly.io) Machine that has no public address and is removed when it finishes. Choose your own app name, set it in `deploy/agent.fly.toml` and use it below. These commands are for Bash. In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first.
-
-```sh
-APP=your-agent-app
-fly apps create "$APP"
-fly deploy . --config deploy/agent.fly.toml --build-only --push --image-label v1
-```
-
-Put `FIREPLACE_DATABASE_URL`, `SPRITES_TOKEN`, `PINECONE_API_KEY`, `ANTHROPIC_API_KEY` and `GITHUB_APP_ID` in a file outside the repository, one `NAME=VALUE` per line. Add `GITHUB_APP_PRIVATE_KEY_BASE64`, which is the App's private key file encoded as Base64 on one line. The database must be reachable from Fly.io. Store them as secrets, then delete the file:
-
-```sh
-fly secrets import --stage --app "$APP" < path/to/agent-secrets
-```
-
-Then run a repair. Leave out everything from `--` to only check the connections, and leave out `--dry-run` to open a pull request:
-
-```sh
-fly machine run --app "$APP" --rm --detach --vm-memory 512 \
-  --file-secret /secrets/github.pem=GITHUB_APP_PRIVATE_KEY_BASE64 \
-  -e GITHUB_APP_PRIVATE_KEY_PATH=/secrets/github.pem \
-  -e ANTHROPIC_MODEL=claude-haiku-5-5 -e PINECONE_INDEX=fireplace \
-  "registry.fly.io/$APP:v1" -- \
-  python -m fireplace.repair OWNER/NAME examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --dry-run
-fly logs --app "$APP"
-```
 
 ### Watch an API
 
@@ -164,14 +135,12 @@ uv run python -m fireplace.monitor auto-repair OWNER/NAME on   # from now on
 
 Repairs open pull requests and use the Claude API, within your spending limits.
 
-To run the worker every hour on Fly.io, set up the agent as above and start a scheduled Machine. It only runs while there is work:
+To run the worker every hour, add a schedule from your own computer. It wakes the Sprite and lets it sleep again afterwards:
 
 ```sh
-fly machine run --app "$APP" --name fireplace-worker --schedule hourly --restart no --detach --vm-memory 512 \
-  --file-secret /secrets/github.pem=GITHUB_APP_PRIVATE_KEY_BASE64 \
-  -e GITHUB_APP_PRIVATE_KEY_PATH=/secrets/github.pem \
-  -e ANTHROPIC_MODEL=claude-haiku-5-5 -e PINECONE_INDEX=fireplace \
-  "registry.fly.io/$APP:v1" -- python -m fireplace.orchestrator.worker --once
+fly sprites automations create -s fireplace-gateway-main worker --cron '0 * * * *' \
+  --exec --after sleep_if_woken --timeout 1h -- \
+  bash -c 'cd ~/fireplace && uv run python -m fireplace.orchestrator.worker --once'
 ```
 
 ## Licence

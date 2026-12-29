@@ -51,13 +51,19 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - **More kinds of change:** the simulation now also covers type changes and a field moved into a nested object.
 - **Failure handling:** one failed attempt no longer ends the run, and reaching the spending limit stops it cleanly.
 - **`--local` and `--dry-run`** print the patch and open nothing.
-- **Agent image:** `deploy/agent.Dockerfile` packages the agent for a Fly.io Machine. It has not been built or run yet.
+- **Agent image:** `deploy/agent.Dockerfile` packages the agent for a Fly.io Machine.
+
+## 7. Running on Fly.io
+
+- **Private app:** the agent runs on a temporary Machine with no public address, which is removed when it finishes. Its keys are Fly secrets, and the GitHub key is written to a file when the Machine starts. The README has the steps.
+- **Same change, same investigation:** a specification was identified by its full path, so a run on another computer would have opened a second pull request. It is now identified by provider and file name.
+- **Linters:** the Verifier also runs Ruff and mypy, if the repository has them and passed them before the patch. The Repair agent sees the same results.
 
 ### Differences from the brief
 
 - Repair agents run one after another, not in parallel, to fit small Sprites plans.
 - The Orchestrator reads and compares code itself. Repository code only runs in Sprites.
-- The Verifier runs tests but not linters or type checkers yet.
+- Of the linters and type checkers, the Verifier only runs Ruff and mypy.
 
 ### Checked against real services
 
@@ -68,6 +74,8 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - Three breaking changes in one API version were repaired in one patch. It covered a function that only the code search found.
 - In three trials each, a lesson that one approach had failed and another had passed changed the plan every time: the Researcher dropped the first and led with the second. Without lessons it did neither.
 - A crashed attempt did not stop the next one, and a spending limit of zero ended the run without a pull request.
+- A dry run on Fly.io traced the change, verified two strategies, printed a patch that works with both API formats, and shut down after about a minute. It cost about $0.003.
+- In a Sprite, a patch that added an unused import passed the tests and was rejected by Ruff. The same repository with a clean patch passed.
 
 ## Known limits
 
@@ -75,20 +83,36 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - Only changes to JSON response bodies are simulated.
 - When one field is removed and another of the same type is added, the simulation assumes a rename and carries the value over. Reviewers should confirm that this is true.
 - The dashboard is not connected to the data, and there is no scheduled monitoring yet.
+- Two specifications with the same provider and file name in one repository are treated as one API.
 - The Docker runtime and pgvector memory are designed but not built.
 
 ## To do
 
-### Run the agent on Fly.io
+### Worker and scheduled monitoring
 
-- [ ] Build the image from `deploy/agent.Dockerfile`.
-- [ ] Create a private Fly app for the agent, with no public address.
-- [ ] Store the database, Sprites, Pinecone, Claude and GitHub App keys as Fly secrets.
-- [ ] Run one test repair there with `--dry-run`, and confirm that the Machine shuts down afterwards.
-- [ ] Add the steps to the README once they work.
+Every repair is started by hand today. This is the plan for the missing part:
+
+- [ ] Add an `investigate` job type to the queue. One job runs the whole existing repair flow for one repository and API change.
+- [ ] Write `orchestrator/worker.py`: claim a job, run it, and store the result or the error. Renew the lease while it runs, because a repair can outlast it.
+- [ ] Fetch registered specifications from their URLs. Refuse private and link-local addresses, and limit size and time.
+- [ ] Check each specification when its `check_interval` has passed, and queue a job only when there is a breaking change.
+- [ ] Add a setting for each repository that allows automatic repairs, off by default. Until it is on, only report the change.
+- [ ] Run it on Fly.io as a scheduled Machine, which costs less than one that is always on.
 
 ### Demo
 
 - [ ] Open a pull request with the current version. The existing example pull request came from the first version, so its repair only works after the provider has switched. Fireplace opens one pull request per API change, so this needs a different change or repository.
 - [ ] Record the demo with `examples/orders_consumer`, which shows code search, lessons and several breaking changes in one run.
 - [ ] Make the example repository public, so that its pull request can be viewed.
+
+### Dashboard UI (later, after the agent work)
+
+Fly.io doesn't limit the UI. The pages are placeholders, and these are the things to plan for:
+
+- [ ] Design the Dependency Explorer, Change Impact and Repair History views, first with labelled sample data from `examples/orders_consumer`.
+- [ ] Consider an overview page (health, activity, model spending) and a slider for the graph over time.
+- [ ] Add read endpoints to the API, which only has `/health`.
+- [ ] Add a login before showing real code or patches, because the site is public.
+- [ ] Load only the part of the graph being viewed, because very large graphs are slow in a browser.
+- [ ] Copy `public/` in `web/Dockerfile` if images are added.
+- [ ] Decide whether `--local` and `--dry-run` repairs should be saved, because Repair History can't show them now.

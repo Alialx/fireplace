@@ -1,37 +1,12 @@
 """Typed messages exchanged between the Orchestrator and specialist agents."""
 
-from enum import StrEnum
-from typing import Any, Literal, Self
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class Role(StrEnum):
-    CARTOGRAPHER = "cartographer"
-    SENTINEL = "sentinel"
-    SIMULATOR = "simulator"
-    RESEARCHER = "researcher"
-    REPAIR = "repair"
-    VERIFIER = "verifier"
-
-
-class JobRequest(Contract):
-    job_id: str
-    role: Role
-    commit_sha: str | None = None
-    payload: dict[str, Any] = Field(default_factory=dict)
-
-
-class JobResult(Contract):
-    job_id: str
-    role: Role
-    status: Literal["succeeded", "failed"]
-    output: dict[str, Any] = Field(default_factory=dict)
-    error: str | None = None
 
 
 class CodeLocation(Contract):

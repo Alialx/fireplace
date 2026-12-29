@@ -1,7 +1,7 @@
 [project]
 name = "fireplace-agent"
 version = "0.0.0"
-description = "Specialist agent runner and the contracts it shares with the Orchestrator"
+description = "Specialist agent roles and the contracts they share with the Orchestrator"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
@@ -10,11 +10,7 @@ dependencies = [
   "pyyaml",
   "tree-sitter",
   "tree-sitter-python",
-  "tree-sitter-typescript",
 ]
-
-[project.scripts]
-fireplace-agent = "fireplace_agent.runner:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -7,7 +7,6 @@ repository code.
 from typing import Any
 
 from fireplace_agent import openapi
-from fireplace_agent.contracts import JobRequest
 
 
 def build_contract(old: dict[str, Any], new: dict[str, Any]) -> list[dict[str, Any]]:
@@ -23,8 +22,3 @@ def build_contract(old: dict[str, Any], new: dict[str, Any]) -> list[dict[str, A
         for operation in before
         if operation in after and before[operation] != after[operation]
     ]
-
-
-def handle(request: JobRequest) -> dict[str, Any]:
-    old, new = openapi.load(request.payload["old"]), openapi.load(request.payload["new"])
-    return {"contract": build_contract(old, new)}

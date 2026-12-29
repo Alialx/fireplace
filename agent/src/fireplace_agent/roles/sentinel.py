@@ -6,9 +6,8 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
 
-from fireplace_agent.contracts import ApiChange, JobRequest
+from fireplace_agent.contracts import ApiChange
 
 WARNING = 2  # oasdiff levels: 1 information, 2 possibly breaking, 3 breaking
 
@@ -47,9 +46,3 @@ def compare(old: Path, new: Path, provider: str, executable: str | None = None) 
     if result.returncode != 0:
         raise RuntimeError(f"oasdiff failed with exit code {result.returncode}: {result.stderr}")
     return parse_changes(result.stdout, provider)
-
-
-def handle(request: JobRequest) -> dict[str, Any]:
-    payload = request.payload
-    changes = compare(Path(payload["old"]), Path(payload["new"]), payload["provider"])
-    return {"changes": [change.model_dump(mode="json") for change in changes]}

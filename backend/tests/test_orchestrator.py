@@ -84,11 +84,39 @@ def test_live_graph_closes_edges_that_disappear(
     a, b, c = (GraphNode(kind="function", key=key) for key in "abc")
     old = GraphEdge(source=a, target=b, kind="calls")
     new = GraphEdge(source=a, target=c, kind="calls")
-    store.save_map(connection, repository, RepositoryMap(nodes=[a, b], edges=[old]), "1")
-    store.save_map(connection, repository, RepositoryMap(nodes=[a, c], edges=[new]), "2")
+    store.save_map(connection, repository, RepositoryMap(nodes=[a, b], edges=[old]), "1", "x")
+    store.save_map(connection, repository, RepositoryMap(nodes=[a, c], edges=[new]), "2", "x")
     rows = connection.execute(
         "select commit_sha, valid_to is null from graph_edges where repository_id = %s"
         " order by commit_sha",
         [repository],
     ).fetchall()
     assert rows == [("1", False), ("2", True)]
+
+
+@live
+def test_live_mapping_one_api_leaves_the_others_open(
+    connection: psycopg.Connection[Any], repository: UUID
+) -> None:
+    def api(provider: str, path: str) -> RepositoryMap:
+        source, function = (
+            GraphNode(kind="provider", key=provider),
+            GraphNode(kind="function", key="f"),
+        )
+        endpoint = GraphNode(kind="endpoint", key=f"GET {path}")
+        field = GraphNode(kind="field", key=f"GET {path}#name")
+        edges = [
+            GraphEdge(source=source, target=endpoint, kind="contains"),
+            GraphEdge(source=function, target=field, kind="depends_on"),
+        ]
+        return RepositoryMap(nodes=[source, function, endpoint, field], edges=edges)
+
+    store.save_map(connection, repository, api("one", "/a"), "1", "one")
+    store.save_map(connection, repository, api("two", "/b"), "2", "two")
+    store.save_map(connection, repository, api("two", "/c"), "3", "two")
+    rows = connection.execute(
+        "select commit_sha, count(*) from graph_edges where repository_id = %s"
+        " and valid_to is null group by 1 order by 1",
+        [repository],
+    ).fetchall()
+    assert rows == [("1", 2), ("3", 2)]

@@ -1,5 +1,6 @@
 """Reads the parts of an OpenAPI document that Fireplace needs."""
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -8,13 +9,47 @@ import yaml
 
 METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 MAX_DEPTH = 12
+MAX_VALUES = 2_000_000
+LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # much faster, when it is available
+
+
+def _check_size(document: Any) -> None:
+    """YAML can repeat a part by name, so a small file can describe an enormous document."""
+    pending, count = [document], 0
+    while pending:
+        value = pending.pop()
+        count += 1
+        if count > MAX_VALUES:
+            raise ValueError("the document is too large")
+        if isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
+def parse(text: str) -> dict[str, Any]:
+    """Read a JSON or YAML document. The result only holds what JSON can, so keys are strings."""
+    try:
+        document = json.loads(text)
+    except ValueError:
+        try:
+            document = yaml.load(text, Loader=LOADER)  # a safe loader
+        except (yaml.YAMLError, RecursionError):
+            raise ValueError("this is not valid JSON or YAML") from None
+        _check_size(document)
+        try:
+            document = json.loads(json.dumps(document, default=str))
+        except (TypeError, RecursionError):
+            raise ValueError("the document can't be written as JSON") from None
+    except RecursionError:
+        raise ValueError("the document is nested too deeply") from None
+    if not isinstance(document, dict) or not isinstance(document.get("paths"), dict):
+        raise ValueError("this is not an OpenAPI document")
+    return document
 
 
 def load(path: str | Path) -> dict[str, Any]:
-    document = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(document, dict) or not isinstance(document.get("paths"), dict):
-        raise ValueError(f"{path} is not an OpenAPI document")
-    return document
+    return parse(Path(path).read_text(encoding="utf-8"))
 
 
 def resolve(document: dict[str, Any], schema: Any, depth: int = 0) -> dict[str, Any]:

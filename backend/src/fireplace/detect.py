@@ -19,7 +19,7 @@ from fireplace.graph import store
 from fireplace.orchestrator.simulate import simulate
 from fireplace.runtime.sprites import SpritesRuntime
 from fireplace_agent import openapi
-from fireplace_agent.contracts import ApiChange, CodeLocation, GraphNode
+from fireplace_agent.contracts import ApiChange, CodeLocation, GraphNode, RepositoryMap
 from fireplace_agent.impact import trace
 from fireplace_agent.roles.cartographer import map_repository
 from fireplace_agent.roles.sentinel import compare
@@ -47,7 +47,11 @@ class Detection:
     changes: list[ApiChange]
     affected: list[tuple[ApiChange, GraphNode, float]]
     contract: list[dict[str, Any]]
-    unresolved: list[CodeLocation]
+    graph: RepositoryMap
+
+    @property
+    def unresolved(self) -> list[CodeLocation]:
+        return self.graph.unresolved
 
 
 def detect(
@@ -61,8 +65,12 @@ def detect(
     old_path: Path,
     new_path: Path,
     provider: str,
+    versions: tuple[UUID, UUID] | None = None,
 ) -> Detection:
-    """Map the code, compare the specifications, trace the impact and save all of it."""
+    """Map the code, compare the specifications, trace the impact and save all of it.
+
+    `versions` are the stored versions the two files came from, if there are any.
+    """
     old, new = openapi.load(old_path), openapi.load(new_path)
     compared = compare(old_path, new_path, provider, settings.oasdiff_path)
     changes = [change for change in compared if change.breaking]
@@ -81,20 +89,21 @@ def detect(
         print(f"  could not resolve the URL at {location.path}:{location.line}")
 
     repository_id = store.save_repository(connection, name, installation_id)
-    store.save_map(connection, repository_id, graph, commit)
-    # Both versions belong to one API, so they share the identity of the old one.
-    url = spec_identity(provider, old_path)
-    versions = (
-        store.save_spec(connection, repository_id, provider, url, old),
-        store.save_spec(connection, repository_id, provider, url, new),
-    )
+    store.save_map(connection, repository_id, graph, commit, provider)
+    if versions is None:
+        # Both versions belong to one API, so they share the identity of the old one.
+        url = spec_identity(provider, old_path)
+        versions = (
+            store.save_spec(connection, repository_id, provider, url, old),
+            store.save_spec(connection, repository_id, provider, url, new),
+        )
     investigation = None
     if changes:
         investigation = store.open_investigation(
             connection, repository_id, versions, changes, affected, commit
         )
     contract = build_contract(old, new)
-    return Detection(repository_id, investigation, changes, affected, contract, graph.unresolved)
+    return Detection(repository_id, investigation, changes, affected, contract, graph)
 
 
 def main() -> None:

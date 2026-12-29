@@ -13,6 +13,7 @@ MAX_ATTEMPTS = 3
 @dataclass(frozen=True)
 class Job:
     id: UUID
+    repository_id: UUID
     role: str
     payload: dict[str, Any]
     attempts: int
@@ -48,10 +49,30 @@ def claim(connection: Connection[Any], lease_seconds: int = 900) -> Job | None:
         "   where (status = 'queued' and run_after <= now())"
         "      or (status = 'running' and lease_expires_at < now())"
         "   order by run_after for update skip locked limit 1)"
-        " returning id, role, payload, attempts",
+        " returning id, repository_id, role, payload, attempts",
         [lease_seconds],
     ).fetchone()
     return Job(*row) if row else None
+
+
+def renew(connection: Connection[Any], job: Job, lease_seconds: int = 900) -> bool:
+    """Extend a running job's lease. Returns False if it was lost to another worker."""
+    cursor = connection.execute(
+        "update jobs set lease_expires_at = now() + make_interval(secs => %s)"
+        " where id = %s and status = 'running' and attempts = %s",
+        [lease_seconds, job.id, job.attempts],
+    )
+    return cursor.rowcount == 1
+
+
+def restart(connection: Connection[Any], job_id: UUID, payload: dict[str, Any]) -> bool:
+    """Queue a finished job again, with all of its attempts."""
+    cursor = connection.execute(
+        "update jobs set status = 'queued', attempts = 0, run_after = now(), result = null,"
+        " payload = %s where id = %s and status in ('failed', 'succeeded')",
+        [Jsonb(payload), job_id],
+    )
+    return cursor.rowcount == 1
 
 
 def succeed(connection: Connection[Any], job: Job, result: dict[str, Any]) -> bool:

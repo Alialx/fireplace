@@ -20,14 +20,14 @@ Connect a repository, Fireplace maps which code depends on which APIs, watch tho
 
 If no fix passes, Fireplace reports the failure and opens no pull request.
 
-Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. Both are designed to be replaceable, with Docker and pgvector. PostgreSQL stores the graph and history.
+Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. Both sit behind interfaces, so that Docker and pgvector can be added later. PostgreSQL stores the graph and history.
 
 The [project brief](docs/PROJECT_BRIEF.md) covers the architecture, security model and dependencies in depth.
 
 ## Repository layout
 
 ```text
-agent/      Specialist agent runner and shared contracts 
+agent/      Specialist agent roles and shared contracts 
 backend/    API, Orchestrator, runtime and memory interfaces, SQL schema 
 web/        Dashboard 
 deploy/     Local PostgreSQL with Docker Compose
@@ -59,7 +59,7 @@ pnpm dev
 
 ### Configuration
 
-Copy `.env.example` to `.env` and fill in a PostgreSQL URL, a Pinecone key, a [Sprites](https://docs.fly.io/sprites) token and a Claude API or OpenRouter key. To run PostgreSQL locally, set `POSTGRES_PASSWORD` and start it with:
+Copy `.env.example` to `.env` and fill in a PostgreSQL URL, a Pinecone key, a [Sprites](https://docs.fly.io/sprites) token and a Claude API key. To run PostgreSQL locally, set `POSTGRES_PASSWORD` and start it with:
 
 ```sh
 docker compose --env-file .env -f deploy/docker-compose.yml up -d
@@ -73,6 +73,25 @@ uv run python -m fireplace.check
 ```
 
 The check sends one very short request to the Claude API. It never prints your keys.
+
+#### Use connectors instead of keys
+
+Fireplace can reach Claude and Pinecone through [Sprites connectors](https://docs.fly.io/sprites/concepts/connectors), which hold the keys for you:
+
+1. In the Fly.io dashboard, open your organization's **Connectors**. Add Anthropic and Pinecone, and set the name prefix of both to `fireplace-gateway-`. Don't use `fireplace-`, because the Sprites that run repository code would match it.
+2. Create the gateway Sprite with your own login: `fly sprites create fireplace-gateway-main --skip-console`
+3. Set `FIREPLACE_GATEWAY_SPRITE=fireplace-gateway-main`. The Claude and Pinecone keys can now stay empty.
+
+GitHub can use a connector too, instead of a GitHub App. Give it the same name prefix, then set:
+
+```sh
+FIREPLACE_GITHUB=connector
+FIREPLACE_GITHUB_REPOSITORIES=OWNER/NAME,OWNER/OTHER
+```
+
+Pull requests then come from the account that set up the connector. That connection can reach every repository of the account, and only Fireplace's own code limits it to your list. A GitHub App is stricter, so it stays the default.
+
+`fireplace.check` shows whether each service is reached by connector or by key. Creating the search index still needs a Pinecone key, one time.
 
 ### Try it
 

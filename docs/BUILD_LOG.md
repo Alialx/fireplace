@@ -17,7 +17,7 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 
 ## 3. Service connections
 
-- **Models:** added the Claude API as the default provider. OpenRouter has settings and a key check, but the repair stage doesn't support it yet.
+- **Models:** added the Claude API as the default provider. OpenRouter had settings and a key check, which were removed in section 11.
 - **PostgreSQL:** `fireplace.setup` applies migrations once each, under a lock. Row-level security is on, because hosts such as Supabase can expose tables through a web API.
 - **Pinecone:** one index searches the same text by keyword (BM25) and by meaning, merged in a single request.
 - **Sprites:** called the HTTP API directly, because the official Python client can't fork a Sprite. The network allowlist is set before a Sprite first starts.
@@ -116,13 +116,30 @@ stateDiagram-v2
 - **Two recordings** are in `web/data/`, one for each example. They were made from a clean Git copy, because Windows line endings made the patches show whole files as changed.
 - **Fix on the way:** if a service stopped every attempt, the run was saved as "no repair passed" and never tried again. It is now an error, so the worker retries it.
 
-### Differences from the brief
+## 10. Connectors for Claude, Pinecone and GitHub
+
+- **Gateway Sprite:** connectors only answer requests from inside a Sprite, so one permanent Sprite passes requests on to them. It never runs repository code, and all its other traffic is blocked at the start of each run.
+- **No keys needed:** Claude and Pinecone are called through the connectors when `FIREPLACE_GATEWAY_SPRITE` is set. Keys still work without it.
+- **Workspaces are refused:** the connectors only accept Sprites whose name starts with `fireplace-gateway-`. Fireplace's own token can't create a Sprite with such a name.
+- **GitHub by choice:** the GitHub App stays the default, because it only reaches the repositories it is installed on. `FIREPLACE_GITHUB=connector` uses the connector, which can reach everything its account can. Fireplace then limits itself to listed repositories, to branches that start with `fireplace/`, and to the requests a pull request takes. It can't merge.
+- **Fixes on the way:** a deleted Sprite counts toward the plan's limit for about 1.5 seconds longer, which could stop the next step of a repair. Fireplace now waits for its place. Brief failures of the Pinecone connector are retried, and the log names the service and status of a failed request.
+
+## 11. Cleanup
+
+Removed code and settings that nothing used:
+
+- **Agent runner:** an early design ran each role as a separate program in a Sprite. The Orchestrator calls the roles directly, so the runner and its `JobRequest` and `JobResult` messages are gone.
+- **Ranking merge:** Pinecone already merges the keyword and meaning rankings.
+- **Settings without a feature:** OpenRouter, the Docker runtime, pgvector, GitHub webhooks and Sentry. All but Sentry stay in the brief as planned.
+- **Packages:** the TypeScript grammar, the PostgreSQL connection pool and the Sentry client.
+
+## Differences from the brief
 
 - Repair agents run one after another, not in parallel, to fit small Sprites plans.
 - The Orchestrator reads and compares code itself. Repository code only runs in Sprites.
 - Of the linters and type checkers, the Verifier only runs Ruff and mypy.
 
-### Checked against real services
+## Checked against real services
 
 - A removed response field was traced to the function that reads it and to that function's caller. Two unaffected functions were left out.
 - Deliberately bad repairs, including one that deleted the failing test, were all rejected and no pull request was opened.
@@ -134,6 +151,8 @@ stateDiagram-v2
 - A dry run on Fly.io traced the change, verified two strategies, printed a patch that works with both API formats, and shut down after about a minute. It cost about $0.003.
 - In a Sprite, a patch that added an unused import passed the tests and was rejected by Ruff. The same repository with a clean patch passed.
 - On Fly.io, the worker found a change in a specification published on GitHub, traced it to both affected functions and reported it. A second run found nothing to do.
+- With both keys removed, a full repair of the orders example found the affected code, verified two strategies and saved its lessons through the connectors. A workspace Sprite was refused by both.
+- On Fly.io, the worker repaired the demo repository after approval and opened a pull request, with Claude, Pinecone and GitHub all reached through connectors. It took about a minute and cost about $0.002.
 
 ## Known limits
 
@@ -144,15 +163,22 @@ stateDiagram-v2
 - Two specifications with the same provider and file name in one repository are treated as one API.
 - If an API changes twice before the first repair is merged, each change gets its own pull request.
 - Two APIs with the same path in one repository share a graph node.
-- A repair needs two Sprites at a time, and the Fly.io trial allows three. Two repairs at once don't fit.
-- The Docker runtime and pgvector memory are designed but not built.
+- A repair needs two Sprites at a time, and the gateway Sprite takes a third. The Fly.io trial allows three, so nothing else fits beside one repair.
+- With the GitHub connector, the limit to listed repositories is Fireplace's own check, not GitHub's.
+- The Pinecone connector can't create an index or delete a namespace.
+- The Docker runtime, pgvector memory, OpenRouter and GitHub webhooks are planned but not built.
 
 ## To do
+
+### Credentials
+
+- [ ] Replace the Sprites token before 27 January 2027, when it expires. Keep it limited to names that start with `fireplace-`, and update `.env` and the Fly secret.
+- [x] Remove the Claude and Pinecone keys from the Fly secrets. The worker uses the connectors there.
 
 ### Worker and scheduled monitoring
 
 - [ ] Start the hourly Machine on Fly.io. The worker has run there with `--once`, but nothing is scheduled yet.
-- [ ] Let the worker open one real pull request. So far it has only reported a change against real services.
+- [x] Let the worker open one real pull request.
 - [ ] Delete workspaces left behind by a worker that was killed.
 
 ### Dashboard UI

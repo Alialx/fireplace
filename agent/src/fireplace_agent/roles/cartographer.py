@@ -124,6 +124,12 @@ def _match(method: str, url: str, operations: dict[str, Any]) -> str | None:
     return max(matches, key=lambda m: (m.count("/"), -m.count("{")), default=None)
 
 
+def _names_its_path(url: str) -> bool:
+    """Whether the code itself says which resource is called, such as f"{base}/orders/{number}"."""
+    path = re.sub(r"^(https?://[^/]+|\{\})", "", url).lstrip("/")
+    return bool(path) and "{}" not in path.split("/")[0]
+
+
 def map_repository(root: Path, document: dict[str, Any], provider: str) -> RepositoryMap:
     operations = openapi.operations(document)
     functions = list(_functions(root))
@@ -143,7 +149,9 @@ def map_repository(root: Path, document: dict[str, Any], provider: str) -> Repos
         for method, url, line in function.requests:
             operation = _match(method, url, operations)
             if operation is None:
-                unresolved.append(function.at(line))
+                # A path that is known but not in this document belongs to another API.
+                if not _names_its_path(url):
+                    unresolved.append(function.at(line))
                 continue
             found.add(operation)
             endpoint = GraphNode(kind="endpoint", key=operation)

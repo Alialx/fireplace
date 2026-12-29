@@ -31,7 +31,7 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - **Impact tracing** walks from the changed field to its readers and their callers. A path is as certain as its weakest link.
 - **Simulator** runs the repository's own tests with API responses converted to the new format, through a small pytest plugin. Tests that passed before and fail now confirm the break.
 - `fireplace.detect` runs all of this and saves the result. Repeating it adds no duplicates.
-- Added a PostgreSQL job queue with leases and retries. Nothing uses it yet.
+- Added a PostgreSQL job queue with leases and retries.
 
 ## 5. Repair and pull requests
 
@@ -59,6 +59,57 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - **Same change, same investigation:** a specification was identified by its full path, so a run on another computer would have opened a second pull request. It is now identified by provider and file name.
 - **Linters:** the Verifier also runs Ruff and mypy, if the repository has them and passed them before the patch. The Repair agent sees the same results.
 
+## 8. Worker and scheduled monitoring
+
+- **Monitor:** `fireplace.monitor` registers a specification's address. A check downloads it, compares it with the last version, and queues a job if there is a breaking change. The new version and the job are saved together, so a crash can't lose a change.
+- **Safe downloads:** only `https` addresses on the public internet are allowed. The checked address is the one connected to, redirects are checked again, and size and time are limited.
+- **Worker:** runs one job at a time. It renews the job's lease from a separate thread, retries failures up to three times, and returns the job to the queue if it is stopped.
+- **Permission first:** a change is only reported until someone approves it with `monitor repair`, or turns on `auto-repair` for the repository.
+- **One pull request for each change:** before a repair, the worker looks for a pull request already opened for the same two versions, even if the branch has moved since.
+- **Fixes on the way:** a specification that mixed `200` and `default` as keys could not be saved. Mapping one API closed the graph edges of the repository's other APIs. A repair that stopped because the branch moved is now an error, so it is retried.
+
+### How the queue works
+
+From a specification to a result:
+
+```mermaid
+flowchart TB
+    Spec[Watched specification] --> Check{Breaking change?}
+    Check -- no --> Wait[Wait for the next check]
+    Check -- yes --> Queue[(Job queue in PostgreSQL)]
+    Queue --> Worker[Worker claims one job]
+    Worker --> Opened{Pull request already opened?}
+    Opened -- yes --> Done[Return that pull request]
+    Opened -- no --> Impact{Affected code found?}
+    Impact -- no --> None[No impact]
+    Impact -- yes --> Allowed{Repairs allowed?}
+    Allowed -- no --> Report[Report only]
+    Allowed -- yes --> Repair[Repair and verify in Sprites]
+    Repair -- a repair passed --> PR[Open a pull request]
+    Repair -- none passed --> Unresolved[Unresolved]
+    Report -- monitor repair --> Queue
+    Unresolved -- monitor repair --> Queue
+```
+
+The states of one job:
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: breaking change found
+    queued --> running: claimed, with a 15 minute lease
+    running --> running: lease renewed every 5 minutes
+    running --> succeeded: result saved
+    running --> queued: error, attempts left
+    running --> failed: error on attempt 3
+    succeeded --> queued: monitor repair, if only reported or unresolved
+    failed --> queued: monitor repair
+    succeeded --> [*]
+```
+
+- After an error, the job waits 30 seconds before attempt 2 and 2 minutes before attempt 3. With an hourly Machine, it waits for the next run.
+- If a worker dies, its lease runs out and another worker can claim the job. That counts as an attempt.
+- Each change has one key, so the same change is never queued as a second job.
+
 ### Differences from the brief
 
 - Repair agents run one after another, not in parallel, to fit small Sprites plans.
@@ -76,34 +127,26 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - A crashed attempt did not stop the next one, and a spending limit of zero ended the run without a pull request.
 - A dry run on Fly.io traced the change, verified two strategies, printed a patch that works with both API formats, and shut down after about a minute. It cost about $0.003.
 - In a Sprite, a patch that added an unused import passed the tests and was rejected by Ruff. The same repository with a clean patch passed.
+- On Fly.io, the worker found a change in a specification published on GitHub, traced it to both affected functions and reported it. A second run found nothing to do.
 
 ## Known limits
 
 - Detection reads Python only. Simulation needs `uv`, `pytest`, and `httpx` or `requests`.
 - Only changes to JSON response bodies are simulated.
 - When one field is removed and another of the same type is added, the simulation assumes a rename and carries the value over. Reviewers should confirm that this is true.
-- The dashboard is not connected to the data, and there is no scheduled monitoring yet.
+- The dashboard is not connected to the data, and the monitor has no page there.
 - Two specifications with the same provider and file name in one repository are treated as one API.
+- If an API changes twice before the first repair is merged, each change gets its own pull request.
+- Two APIs with the same path in one repository share a graph node.
 - The Docker runtime and pgvector memory are designed but not built.
 
 ## To do
 
 ### Worker and scheduled monitoring
 
-Every repair is started by hand today. This is the plan for the missing part:
-
-- [ ] Add an `investigate` job type to the queue. One job runs the whole existing repair flow for one repository and API change.
-- [ ] Write `orchestrator/worker.py`: claim a job, run it, and store the result or the error. Renew the lease while it runs, because a repair can outlast it.
-- [ ] Fetch registered specifications from their URLs. Refuse private and link-local addresses, and limit size and time.
-- [ ] Check each specification when its `check_interval` has passed, and queue a job only when there is a breaking change.
-- [ ] Add a setting for each repository that allows automatic repairs, off by default. Until it is on, only report the change.
-- [ ] Run it on Fly.io as a scheduled Machine, which costs less than one that is always on.
-
-### Demo
-
-- [ ] Open a pull request with the current version. The existing example pull request came from the first version, so its repair only works after the provider has switched. Fireplace opens one pull request per API change, so this needs a different change or repository.
-- [ ] Record the demo with `examples/orders_consumer`, which shows code search, lessons and several breaking changes in one run.
-- [ ] Make the example repository public, so that its pull request can be viewed.
+- [ ] Start the hourly Machine on Fly.io. The worker has run there with `--once`, but nothing is scheduled yet.
+- [ ] Let the worker open one real pull request. So far it has only reported a change against real services.
+- [ ] Delete workspaces left behind by a worker that was killed.
 
 ### Dashboard UI (later, after the agent work)
 

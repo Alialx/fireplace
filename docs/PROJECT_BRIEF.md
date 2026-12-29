@@ -76,6 +76,8 @@ One installation manages many repositories. Each has its own graph, API registra
 
 Every role receives a `JobRequest` as JSON on standard input and returns a `JobResult` as JSON on standard output. The contracts are Pydantic models in [`contracts.py`](../agent/src/fireplace_agent/contracts.py), shared by both sides.
 
+Cartographer, Sentinel and Simulator only parse text, so they can also run beside the Orchestrator. Researcher and Repair call a model from the Orchestrator, which keeps the key out of workspaces, and carry out their file edits and test runs in a workspace. Repository code only ever executes in a workspace.
+
 ### Cartographer
 
 Builds and updates the graph. Tree-sitter parses the source, and language-specific rules match SDK and HTTP calls to operations in the registered specifications. Package manifests and lockfiles supply SDK versions. A model is consulted only for calls the rules can't resolve, such as URLs assembled at runtime, and those edges carry a lower confidence. After a push, only changed files and their dependents are analysed again.
@@ -132,7 +134,7 @@ The graph is stored in PostgreSQL as nodes and typed edges, and is scoped to one
 
 Each edge records its confidence and, where relevant, the commit, file and line it came from. Edges also have a validity period. When a relationship disappears its edge is closed, not deleted, so the dashboard can show the graph at an earlier time.
 
-Impact analysis is a recursive query from the changed node to its dependents. The confidence of a path is limited by its weakest edge.
+Impact analysis walks from the changed node to its dependents. The confidence of a path is limited by its weakest edge.
 
 The schema is in [`0001_initial.sql`](../backend/migrations/0001_initial.sql).
 

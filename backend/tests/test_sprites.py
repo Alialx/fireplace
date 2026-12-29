@@ -1,8 +1,6 @@
 import asyncio
-import io
 import json
 import os
-import tarfile
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +10,7 @@ import pytest
 
 from fireplace.config import Settings
 from fireplace.runtime import ExecResult
+from fireplace.runtime.archive import pack
 from fireplace.runtime.sprites import SpritesError, SpritesRuntime, network_rules
 
 DEMO = Path(__file__).parents[2] / "examples" / "demo_consumer"
@@ -73,18 +72,6 @@ def test_deleting_a_missing_sprite_is_not_an_error() -> None:
     asyncio.run(runtime(lambda _: httpx.Response(404, json={"error": "not_found"})).destroy("a"))
 
 
-def demo_archive() -> bytes:
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-        for name in ("pyproject.toml", "uv.lock", "src/demo_consumer", "tests"):
-            archive.add(
-                DEMO / name,
-                name,
-                filter=lambda item: None if "__pycache__" in item.name else item,
-            )
-    return buffer.getvalue()
-
-
 @pytest.mark.skipif(not os.getenv("FIREPLACE_LIVE_TESTS"), reason="uses real Sprites")
 def test_live_forks_run_the_demo_tests_in_isolation() -> None:
     token = Settings().sprites_token
@@ -98,7 +85,7 @@ def test_live_forks_run_the_demo_tests_in_isolation() -> None:
         async with SpritesRuntime(token.get_secret_value()) as sprites:
             try:
                 await sprites.create(base, allowed_hosts=["pypi.org", "files.pythonhosted.org"])
-                await sprites.write_file(base, "/tmp/repo.tgz", demo_archive())
+                await sprites.write_file(base, "/tmp/repo.tgz", pack(DEMO))
                 setup = f"mkdir -p {repo} && tar xzf /tmp/repo.tgz -C {repo}"
                 assert (await sprites.exec(base, ["sh", "-c", setup])).exit_code == 0
                 install = await sprites.exec(base, ["uv", "sync", "--frozen"], cwd=repo)

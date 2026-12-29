@@ -10,6 +10,7 @@ from pinecone import Pinecone
 from pydantic import SecretStr
 
 from fireplace.config import Settings
+from fireplace.github.app import GitHubApp
 from fireplace.runtime.sprites import SpritesRuntime
 
 
@@ -49,6 +50,16 @@ def check_sprites(settings: Settings) -> str:
     return f"token accepted, {asyncio.run(count())} existing"
 
 
+def check_github(settings: Settings) -> str:
+    if settings.github_app_id is None or settings.github_app_private_key_path is None:
+        raise NotConfigured
+    app = GitHubApp.from_file(settings.github_app_id, settings.github_app_private_key_path)
+    names = [repository["full_name"] for repository in app.repositories()]
+    for name in names:
+        app.token_for(name)  # fails if a needed permission is missing
+    return "can open pull requests in " + (", ".join(names) or "no repositories yet")
+
+
 def check_model(settings: Settings) -> str:
     """Sends one very short request, so an empty balance is caught as well as a bad key."""
     if settings.model_provider == "openrouter":
@@ -73,6 +84,7 @@ CHECKS: dict[str, Callable[[Settings], str]] = {
     "database": check_database,
     "pinecone": check_pinecone,
     "sprites": check_sprites,
+    "github": check_github,
     "model": check_model,
 }
 

@@ -110,6 +110,12 @@ stateDiagram-v2
 - If a worker dies, its lease runs out and another worker can claim the job. That counts as an attempt.
 - Each change has one key, so the same change is never queued as a second job.
 
+## 9. Recorded runs for the public demo
+
+- **Export:** `fireplace.repair --export FILE` saves a whole run as JSON: the graph, the changes, the affected code, the lessons used, and every repair with its patch and checks. It includes source code, so only exports of public code may be published.
+- **Two recordings** are in `web/data/`, one for each example. They were made from a clean Git copy, because Windows line endings made the patches show whole files as changed.
+- **Fix on the way:** if a service stopped every attempt, the run was saved as "no repair passed" and never tried again. It is now an error, so the worker retries it.
+
 ### Differences from the brief
 
 - Repair agents run one after another, not in parallel, to fit small Sprites plans.
@@ -138,6 +144,7 @@ stateDiagram-v2
 - Two specifications with the same provider and file name in one repository are treated as one API.
 - If an API changes twice before the first repair is merged, each change gets its own pull request.
 - Two APIs with the same path in one repository share a graph node.
+- A repair needs two Sprites at a time, and the Fly.io trial allows three. Two repairs at once don't fit.
 - The Docker runtime and pgvector memory are designed but not built.
 
 ## To do
@@ -148,14 +155,22 @@ stateDiagram-v2
 - [ ] Let the worker open one real pull request. So far it has only reported a change against real services.
 - [ ] Delete workspaces left behind by a worker that was killed.
 
-### Dashboard UI (later, after the agent work)
+### Dashboard UI
 
-Fly.io doesn't limit the UI. The pages are placeholders, and these are the things to plan for:
+The public site is a read-only demo without sign-in. A visitor picks a ready-made repository and explores a recorded run. The site has no keys and no connection to the database, so it can't spend money or show private data.
 
-- [ ] Design the Dependency Explorer, Change Impact and Repair History views, first with labelled sample data from `examples/orders_consumer`.
-- [ ] Consider an overview page (health, activity, model spending) and a slider for the graph over time.
-- [ ] Add read endpoints to the API, which only has `/health`.
-- [ ] Add a login before showing real code or patches, because the site is public.
-- [ ] Load only the part of the graph being viewed, because very large graphs are slow in a browser.
+- [x] Export a real run of each example to `web/data/`.
+- [ ] Decide whether to show a rejected repair. Every repair in the two recordings passed, so the demo can't show the Verifier refusing one yet.
+- [ ] Repository picker, with a "Recorded from a real run" label and a link to the source.
+- [ ] Dependency Explorer: the integration graph, with the code behind each function.
+- [ ] Change Impact: pick an API change and see the affected code light up.
+- [ ] Repair History: compare the repairs that were tried, with their patches and checks.
 - [ ] Copy `public/` in `web/Dockerfile` if images are added.
-- [ ] Decide whether `--local` and `--dry-run` repairs should be saved, because Repair History can't show them now.
+- [ ] Deploy to Fly.io and check the page on a phone.
+
+Later, only if people use Fireplace with their own repositories through the site:
+
+- [ ] Add read endpoints to the API, which only has `/health`, and load only the part of a graph being viewed.
+- [ ] Sign in with GitHub, directly or through WorkOS. The same GitHub App can sign users in and be installed on their repositories, but those are two steps.
+- [ ] Check that an installation belongs to the signed-in user, because its ID can be faked. Record who may see which repository.
+- [ ] Decide who pays for repairs. Until then, allow only chosen accounts.

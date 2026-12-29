@@ -94,7 +94,7 @@ To repair a GitHub repository that holds a copy of `examples/demo_consumer`, ins
 uv run python -m fireplace.repair OWNER/NAME examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml
 ```
 
-Add `--dry-run` to print the patch without opening a pull request.
+Add `--dry-run` to print the patch without opening a pull request, or `--export FILE` to also save the whole run as JSON. The file includes your source code.
 
 Repairs use the Claude API, within the spending limits set in `.env`.
 

@@ -1,15 +1,20 @@
 import asyncio
 from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 import pytest
 from anthropic.types import Usage
 
+from fireplace.detect import spec_identity
 from fireplace.memory import MemoryHit, MemoryRecord
 from fireplace.memory.code import related, to_records
 from fireplace.orchestrator.model import BudgetExceeded, Model, cost
 from fireplace.orchestrator.repairer import ToolError, absolute
-from fireplace.orchestrator.verifier import review
+from fireplace.orchestrator.simulate import passing_linters
+from fireplace.orchestrator.verifier import review, verify
 from fireplace.repair import Tried, _plain, select
+from fireplace.runtime import ExecResult
 from fireplace_agent.contracts import CandidateVerdict, CheckResult, RepairCandidate
 
 APP, TEST = "src/app.py", "tests/test_app.py"
@@ -115,3 +120,40 @@ def test_cost_counts_cached_tokens() -> None:
 
 def test_model_text_cannot_mention_people_in_a_pull_request() -> None:
     assert "@someone" not in _plain("thanks @someone")
+
+
+class FakeRuntime:
+    """Holds a one-file patch. Every command passes except the ones named in `failing`."""
+
+    def __init__(self, *failing: str) -> None:
+        self.failing = failing
+
+    async def write_file(self, name: str, path: str, data: bytes) -> None: ...
+
+    async def exec(self, name: str, argv: Sequence[str], **_: Any) -> ExecResult:
+        if argv[:2] == ["git", "diff"]:
+            return ExecResult(0, APP, "")
+        return ExecResult(int(any(word in argv for word in self.failing)), "1 passed", "")
+
+
+@pytest.mark.parametrize(
+    ("failing", "expected"), [((), ["Ruff", "mypy"]), (("ruff",), ["mypy"]), (("mypy",), ["Ruff"])]
+)
+def test_only_linters_the_original_code_passes_are_used(
+    failing: tuple[str, ...], expected: list[str]
+) -> None:
+    runtime: Any = FakeRuntime(*failing)
+    assert asyncio.run(passing_linters(runtime, "base")) == expected
+
+
+@pytest.mark.parametrize(("linters", "passed"), [(["Ruff"], False), ([], True)])
+def test_a_patch_must_keep_passing_the_linters(linters: list[str], passed: bool) -> None:
+    runtime: Any = FakeRuntime("ruff")
+    baseline = ExecResult(0, "1 passed", "")
+    verdict, _, _ = asyncio.run(verify(runtime, "v", "r", "patch", {APP}, baseline, linters))
+    assert verdict.passed is passed
+
+
+def test_a_specification_has_the_same_identity_on_every_computer() -> None:
+    paths = Path("examples/api.v1.yaml"), Path("/app/examples/api.v1.yaml")
+    assert len({spec_identity("demo", path) for path in paths}) == 1

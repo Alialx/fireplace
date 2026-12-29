@@ -26,6 +26,11 @@ from fireplace_agent.roles.sentinel import compare
 from fireplace_agent.roles.simulator import build_contract
 
 
+def spec_identity(provider: str, path: Path) -> str:
+    """The same on every computer, so a repeated run finds the earlier investigation."""
+    return f"file:{provider}/{path.name}"
+
+
 def fingerprint(repository: Path) -> str:
     """Stands in for a commit when the code comes from a folder."""
     digest = hashlib.sha256()
@@ -77,8 +82,8 @@ def detect(
 
     repository_id = store.save_repository(connection, name, installation_id)
     store.save_map(connection, repository_id, graph, commit)
-    # Both versions belong to one API, so they share the address of the old one.
-    url = old_path.resolve().as_uri()
+    # Both versions belong to one API, so they share the identity of the old one.
+    url = spec_identity(provider, old_path)
     versions = (
         store.save_spec(connection, repository_id, provider, url, old),
         store.save_spec(connection, repository_id, provider, url, new),

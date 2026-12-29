@@ -13,13 +13,19 @@ REPOSITORY = "/home/sprite/repo"
 TOOLS = "/home/sprite/fireplace"
 INSTALL = ["uv", "sync", "--frozen"]
 TEST = ["uv", "run", "--frozen", "--offline", "pytest", "-q"]
+# Each uses the repository's own settings. `mypy` without a path needs `files` to be set there.
+LINTERS = {
+    "Ruff": ["uv", "run", "--frozen", "--offline", "ruff", "check", "."],
+    "mypy": ["uv", "run", "--frozen", "--offline", "mypy"],
+}
 PACKAGE_HOSTS = ["pypi.org", "files.pythonhosted.org"]
 SETUP = f"""set -e
 mkdir -p {REPOSITORY}
 tar xzf /tmp/repo.tgz -C {REPOSITORY}
 cd {REPOSITORY}
 git init -q
-printf '.venv/\\n__pycache__/\\n.pytest_cache/\\n' > .git/info/exclude
+printf '%s\\n' .venv/ __pycache__/ .pytest_cache/ .ruff_cache/ .mypy_cache/ \\
+  > .git/info/exclude
 git add -A
 git -c user.name=fireplace -c user.email=fireplace@localhost commit -qm base"""
 
@@ -61,6 +67,12 @@ async def run_tests(runtime: Runtime, name: str, *, new_contract: bool) -> ExecR
     environment = [f"PYTHONPATH={TOOLS}", f"FIREPLACE_CONTRACT={TOOLS}/contract.json"]
     command = ["env", *environment, *TEST, "-p", "contract_shim"]
     return await runtime.exec(name, command, cwd=REPOSITORY)
+
+
+async def passing_linters(runtime: Runtime, name: str) -> list[str]:
+    """Linters the unchanged code passes. One that is missing or already fails proves nothing."""
+    results = {title: await runtime.exec(name, LINTERS[title], cwd=REPOSITORY) for title in LINTERS}
+    return [title for title, result in results.items() if result.exit_code == 0]
 
 
 async def simulate(

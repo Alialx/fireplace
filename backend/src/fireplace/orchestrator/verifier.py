@@ -4,7 +4,7 @@ import re
 from collections.abc import Collection
 from pathlib import PurePosixPath
 
-from fireplace.orchestrator.simulate import REPOSITORY, run_tests
+from fireplace.orchestrator.simulate import LINTERS, REPOSITORY, run_tests
 from fireplace.runtime import ExecResult, Runtime
 from fireplace_agent.contracts import CandidateVerdict, CheckResult
 
@@ -61,9 +61,11 @@ async def verify(
     patch: str,
     affected: Collection[str],
     baseline: ExecResult,
+    linters: Collection[str] = (),
 ) -> tuple[CandidateVerdict, Files, bool]:
     """Judge a patch in workspace `name`, which must be a fresh copy of the original code.
 
+    `linters` are the ones the original code passes, so the patched code must pass them too.
     Also returns the patched files, and whether the patch still works with the old API format.
     """
     await runtime.write_file(name, "/tmp/candidate.patch", patch.encode())
@@ -94,6 +96,10 @@ async def verify(
 
     works_with_old = False
     if not problems:
+        for title in linters:
+            result = await runtime.exec(name, LINTERS[title], cwd=REPOSITORY)
+            command = " ".join(LINTERS[title][4:])
+            checks.append(CheckResult(name=title, command=command, exit_code=result.exit_code))
         await run_check("Tests", False)
         await run_check("Tests against the new API", True)
         changed_tests = [path for path in paths if is_test(path) and before[path] is not None]

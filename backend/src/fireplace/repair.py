@@ -11,7 +11,7 @@ import json
 import tarfile
 import tempfile
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -32,7 +32,7 @@ from fireplace.memory.pinecone_store import PineconeMemory
 from fireplace.orchestrator import repairer, researcher
 from fireplace.orchestrator.model import BudgetExceeded, Model
 from fireplace.orchestrator.researcher import Strategy
-from fireplace.orchestrator.simulate import judge, prepare, run_tests
+from fireplace.orchestrator.simulate import judge, passing_linters, prepare, run_tests
 from fireplace.orchestrator.verifier import Files, verify
 from fireplace.runtime import Runtime
 from fireplace.runtime.archive import pack
@@ -41,7 +41,7 @@ from fireplace_agent.contracts import CandidateVerdict, RepairCandidate
 from fireplace_agent.roles.cartographer import function_sources
 
 LESSONS = "lessons"
-Attempt = Callable[[Runtime, str, Strategy, str], Awaitable[RepairCandidate]]
+Attempt = Callable[[Runtime, str, Strategy, str, Collection[str]], Awaitable[RepairCandidate]]
 
 
 @dataclass(frozen=True)
@@ -102,6 +102,7 @@ async def try_strategies(
         print(f"simulated {outcome}")
         if outcome != "breaks":
             return tried
+        linters = await passing_linters(runtime, base)
         checkpoint = await runtime.checkpoint(base)
         for number, strategy in enumerate(strategies(), start=1):
             names = (f"{base}-r{number}", f"{base}-v{number}")
@@ -109,11 +110,11 @@ async def try_strategies(
             print(f"trying    {strategy.title}{source}")
             try:
                 await runtime.fork(base, checkpoint, names[0])
-                candidate = await attempt(runtime, names[0], strategy, material)
+                candidate = await attempt(runtime, names[0], strategy, material, linters)
                 await runtime.destroy(names[0])
                 await runtime.fork(base, checkpoint, names[1])
                 verdict, files, works_with_old = await verify(
-                    runtime, names[1], names[0], candidate.patch, affected, baseline
+                    runtime, names[1], names[0], candidate.patch, affected, baseline, linters
                 )
             except (anthropic.APIError, httpx.HTTPError, SpritesError) as error:
                 # One failed attempt says nothing about the other strategies.
@@ -342,9 +343,13 @@ async def repair(
         )
 
         async def with_model(
-            runtime: Runtime, name: str, strategy: Strategy, material: str
+            runtime: Runtime,
+            name: str,
+            strategy: Strategy,
+            material: str,
+            linters: Collection[str],
         ) -> RepairCandidate:
-            return await repairer.attempt(runtime, name, model, strategy, material)
+            return await repairer.attempt(runtime, name, model, strategy, material, linters)
 
         async with SpritesRuntime(sprites) as runtime:
             tried = await try_strategies(

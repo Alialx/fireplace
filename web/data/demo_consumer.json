@@ -1,0 +1,389 @@
+{
+  "format": 1,
+  "recorded_at": "2026-12-29T10:57:11+00:00",
+  "repository": "demo_consumer",
+  "provider": "demo",
+  "commit": "local-676f6f6ecca90aad",
+  "model": "claude-haiku-5-5",
+  "cost_usd": 0.00305,
+  "seconds": 104,
+  "graph": {
+    "nodes": [
+      {
+        "id": "endpoint:GET /customers/{customer_id}",
+        "kind": "endpoint",
+        "key": "GET /customers/{customer_id}"
+      },
+      {
+        "id": "field:GET /customers/{customer_id}#full_name",
+        "kind": "field",
+        "key": "GET /customers/{customer_id}#full_name"
+      },
+      {
+        "id": "field:GET /customers/{customer_id}#id",
+        "kind": "field",
+        "key": "GET /customers/{customer_id}#id"
+      },
+      {
+        "id": "function:src/demo_consumer/customers.py::greeting",
+        "kind": "function",
+        "key": "src/demo_consumer/customers.py::greeting"
+      },
+      {
+        "id": "function:src/demo_consumer/customers.py::is_known",
+        "kind": "function",
+        "key": "src/demo_consumer/customers.py::is_known"
+      },
+      {
+        "id": "function:src/demo_consumer/emails.py::goodbye_email",
+        "kind": "function",
+        "key": "src/demo_consumer/emails.py::goodbye_email"
+      },
+      {
+        "id": "function:src/demo_consumer/emails.py::welcome_email",
+        "kind": "function",
+        "key": "src/demo_consumer/emails.py::welcome_email"
+      },
+      {
+        "id": "function:tests/test_customers.py::client",
+        "kind": "function",
+        "key": "tests/test_customers.py::client"
+      },
+      {
+        "id": "function:tests/test_customers.py::respond",
+        "kind": "function",
+        "key": "tests/test_customers.py::respond"
+      },
+      {
+        "id": "module:src/demo_consumer/customers.py",
+        "kind": "module",
+        "key": "src/demo_consumer/customers.py"
+      },
+      {
+        "id": "module:src/demo_consumer/emails.py",
+        "kind": "module",
+        "key": "src/demo_consumer/emails.py"
+      },
+      {
+        "id": "module:tests/test_customers.py",
+        "kind": "module",
+        "key": "tests/test_customers.py"
+      },
+      {
+        "id": "provider:demo",
+        "kind": "provider",
+        "key": "demo"
+      },
+      {
+        "id": "test:tests/test_customers.py::test_greeting_uses_the_customer_name",
+        "kind": "test",
+        "key": "tests/test_customers.py::test_greeting_uses_the_customer_name"
+      },
+      {
+        "id": "test:tests/test_customers.py::test_known_customer",
+        "kind": "test",
+        "key": "tests/test_customers.py::test_known_customer"
+      }
+    ],
+    "edges": [
+      {
+        "source": "module:src/demo_consumer/customers.py",
+        "target": "function:src/demo_consumer/customers.py::is_known",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "function:src/demo_consumer/customers.py::is_known",
+        "target": "endpoint:GET /customers/{customer_id}",
+        "kind": "calls",
+        "confidence": 1,
+        "path": "src/demo_consumer/customers.py",
+        "line": 11
+      },
+      {
+        "source": "module:src/demo_consumer/customers.py",
+        "target": "function:src/demo_consumer/customers.py::greeting",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "provider:demo",
+        "target": "endpoint:GET /customers/{customer_id}",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "function:src/demo_consumer/customers.py::greeting",
+        "target": "endpoint:GET /customers/{customer_id}",
+        "kind": "calls",
+        "confidence": 1,
+        "path": "src/demo_consumer/customers.py",
+        "line": 5
+      },
+      {
+        "source": "module:src/demo_consumer/emails.py",
+        "target": "function:src/demo_consumer/emails.py::goodbye_email",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "module:src/demo_consumer/emails.py",
+        "target": "function:src/demo_consumer/emails.py::welcome_email",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "module:tests/test_customers.py",
+        "target": "test:tests/test_customers.py::test_known_customer",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "module:tests/test_customers.py",
+        "target": "test:tests/test_customers.py::test_greeting_uses_the_customer_name",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "module:tests/test_customers.py",
+        "target": "function:tests/test_customers.py::client",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "module:tests/test_customers.py",
+        "target": "function:tests/test_customers.py::respond",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "endpoint:GET /customers/{customer_id}",
+        "target": "field:GET /customers/{customer_id}#id",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "function:src/demo_consumer/customers.py::is_known",
+        "target": "field:GET /customers/{customer_id}#id",
+        "kind": "depends_on",
+        "confidence": 0.95,
+        "path": "src/demo_consumer/customers.py",
+        "line": 12
+      },
+      {
+        "source": "endpoint:GET /customers/{customer_id}",
+        "target": "field:GET /customers/{customer_id}#full_name",
+        "kind": "contains",
+        "confidence": 1,
+        "path": null,
+        "line": null
+      },
+      {
+        "source": "function:src/demo_consumer/customers.py::greeting",
+        "target": "field:GET /customers/{customer_id}#full_name",
+        "kind": "depends_on",
+        "confidence": 0.95,
+        "path": "src/demo_consumer/customers.py",
+        "line": 7
+      },
+      {
+        "source": "function:src/demo_consumer/emails.py::welcome_email",
+        "target": "function:src/demo_consumer/customers.py::greeting",
+        "kind": "calls",
+        "confidence": 0.9,
+        "path": "src/demo_consumer/emails.py",
+        "line": 7
+      },
+      {
+        "source": "test:tests/test_customers.py::test_known_customer",
+        "target": "function:src/demo_consumer/customers.py::is_known",
+        "kind": "validates",
+        "confidence": 0.9,
+        "path": "tests/test_customers.py",
+        "line": 20
+      },
+      {
+        "source": "test:tests/test_customers.py::test_known_customer",
+        "target": "function:tests/test_customers.py::client",
+        "kind": "validates",
+        "confidence": 0.9,
+        "path": "tests/test_customers.py",
+        "line": 20
+      },
+      {
+        "source": "test:tests/test_customers.py::test_greeting_uses_the_customer_name",
+        "target": "function:src/demo_consumer/customers.py::greeting",
+        "kind": "validates",
+        "confidence": 0.9,
+        "path": "tests/test_customers.py",
+        "line": 16
+      },
+      {
+        "source": "test:tests/test_customers.py::test_greeting_uses_the_customer_name",
+        "target": "function:tests/test_customers.py::client",
+        "kind": "validates",
+        "confidence": 0.9,
+        "path": "tests/test_customers.py",
+        "line": 16
+      }
+    ]
+  },
+  "sources": {
+    "src/demo_consumer/customers.py::is_known": "def is_known(client: httpx.Client, customer_id: str) -> bool:\n    response = client.get(f\"/customers/{customer_id}\")\n    return response.status_code == 200 and response.json()[\"id\"] == customer_id",
+    "src/demo_consumer/customers.py::greeting": "def greeting(client: httpx.Client, customer_id: str) -> str:\n    response = client.get(f\"/customers/{customer_id}\")\n    response.raise_for_status()\n    return f\"Hello, {response.json()['full_name']}!\"",
+    "src/demo_consumer/emails.py::goodbye_email": "def goodbye_email() -> str:\n    return \"Sorry to see you go.\"",
+    "src/demo_consumer/emails.py::welcome_email": "def welcome_email(client: httpx.Client, customer_id: str) -> str:\n    return f\"{greeting(client, customer_id)}\\n\\nThanks for joining us.\"",
+    "tests/test_customers.py::client": "def client() -> httpx.Client:\n    def respond(request: httpx.Request) -> httpx.Response:\n        assert request.url.path == \"/customers/c1\"\n        return httpx.Response(200, json={\"id\": \"c1\", \"full_name\": \"Sam Example\"})\n\n    transport = httpx.MockTransport(respond)\n    return httpx.Client(transport=transport, base_url=\"https://api.example.com\")",
+    "tests/test_customers.py::respond": "def respond(request: httpx.Request) -> httpx.Response:\n        assert request.url.path == \"/customers/c1\"\n        return httpx.Response(200, json={\"id\": \"c1\", \"full_name\": \"Sam Example\"})"
+  },
+  "changes": [
+    {
+      "operation": "GET /customers/{customer_id}",
+      "field": "full_name",
+      "rule": "response-required-property-removed",
+      "description": "removed the required property `full_name` from the response with the `200` status",
+      "affected": [
+        {
+          "function": "src/demo_consumer/customers.py::greeting",
+          "confidence": 0.95
+        },
+        {
+          "function": "src/demo_consumer/emails.py::welcome_email",
+          "confidence": 0.9
+        }
+      ]
+    }
+  ],
+  "contract": [
+    {
+      "method": "GET",
+      "pattern": "/customers/[^/]+/?$",
+      "old": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "properties": {},
+            "required": []
+          },
+          "full_name": {
+            "type": "string",
+            "properties": {},
+            "required": []
+          }
+        },
+        "required": [
+          "id",
+          "full_name"
+        ]
+      },
+      "new": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "properties": {},
+            "required": []
+          },
+          "display_name": {
+            "type": "string",
+            "properties": {},
+            "required": []
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ]
+      }
+    }
+  ],
+  "found_by_search": [],
+  "simulation": {
+    "outcome": "breaks",
+    "failed_tests": [
+      "tests/test_customers.py::test_greeting_uses_the_customer_name"
+    ]
+  },
+  "lessons": [
+    "Change: removed the required property `full_name` from the response with the `200` status. Strategy: Compatibility adapter accepting both formats. Result: passed verification.",
+    "Change: removed the required property `full_name` from the response with the `200` status. Strategy: Compatibility adapter accepting both response formats. Result: passed verification, and works with the old API format.",
+    "Change: removed the required property `full_name` from the response with the `200` status. Strategy: Introduce an internal Customer model. Result: passed verification."
+  ],
+  "repairs": [
+    {
+      "strategy": "Compatibility adapter accepting both response formats",
+      "explanation": "`greeting` now reads the name through a new helper, `_display_name`, which returns `full_name` when the response has it and otherwise falls back to `display_name`. The f-string output is unchanged, so `is_known` and `emails.py` needed no edits. I added `test_greeting_accepts_new_display_name_format` to cover the new response shape, and the original tests are kept. Both runs passed (3 tests each, exit code 0), though the output doesn't show the linter results separately.",
+      "patch": "diff --git a/src/demo_consumer/customers.py b/src/demo_consumer/customers.py\nindex 2902521..7d257a4 100644\n--- a/src/demo_consumer/customers.py\n+++ b/src/demo_consumer/customers.py\n@@ -1,10 +1,16 @@\n import httpx\n \n \n+def _display_name(payload: dict) -> str:\n+    if \"full_name\" in payload:\n+        return payload[\"full_name\"]\n+    return payload[\"display_name\"]\n+\n+\n def greeting(client: httpx.Client, customer_id: str) -> str:\n     response = client.get(f\"/customers/{customer_id}\")\n     response.raise_for_status()\n-    return f\"Hello, {response.json()['full_name']}!\"\n+    return f\"Hello, {_display_name(response.json())}!\"\n \n \n def is_known(client: httpx.Client, customer_id: str) -> bool:\ndiff --git a/tests/test_customers.py b/tests/test_customers.py\nindex 413bdda..89c3bc0 100644\n--- a/tests/test_customers.py\n+++ b/tests/test_customers.py\n@@ -12,9 +12,22 @@ def client() -> httpx.Client:\n     return httpx.Client(transport=transport, base_url=\"https://api.example.com\")\n \n \n+def new_format_client() -> httpx.Client:\n+    def respond(request: httpx.Request) -> httpx.Response:\n+        assert request.url.path == \"/customers/c1\"\n+        return httpx.Response(200, json={\"id\": \"c1\", \"display_name\": \"Sam Example\"})\n+\n+    transport = httpx.MockTransport(respond)\n+    return httpx.Client(transport=transport, base_url=\"https://api.example.com\")\n+\n+\n def test_greeting_uses_the_customer_name() -> None:\n     assert greeting(client(), \"c1\") == \"Hello, Sam Example!\"\n \n \n+def test_greeting_accepts_new_display_name_format() -> None:\n+    assert greeting(new_format_client(), \"c1\") == \"Hello, Sam Example!\"\n+\n+\n def test_known_customer() -> None:\n     assert is_known(client(), \"c1\")\n",
+      "builds_on_lesson": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Tests",
+          "command": "pytest",
+          "passed": true
+        },
+        {
+          "name": "Tests against the new API",
+          "command": "pytest with new API responses",
+          "passed": true
+        },
+        {
+          "name": "Original tests against the new API",
+          "command": "pytest with new API responses",
+          "passed": true
+        }
+      ],
+      "problems": [],
+      "works_with_old_format": true,
+      "selected": true
+    },
+    {
+      "strategy": "Internal Customer model parsed from the response",
+      "explanation": "The repair is in place and passes: 6 tests, both as written and with responses converted to the new format, and the linters report no problems. `welcome_email` in `emails.py` is unchanged.\n\nI followed the strategy. `customers.py` now has a frozen `Customer` dataclass (`id`, `name`) and a `parse_customer` function that reads `full_name` and falls back to `display_name`. `greeting` builds its string from `Customer.name`, and `is_known` is unchanged. I also added tests for both response shapes, covering the parser and `greeting`/`is_known` against a mock that returns `display_name`; the existing tests are kept as they were.",
+      "patch": "diff --git a/src/demo_consumer/customers.py b/src/demo_consumer/customers.py\nindex 2902521..47c83d6 100644\n--- a/src/demo_consumer/customers.py\n+++ b/src/demo_consumer/customers.py\n@@ -1,10 +1,25 @@\n+from dataclasses import dataclass\n+from typing import Any\n+\n import httpx\n \n \n+@dataclass(frozen=True)\n+class Customer:\n+    id: str\n+    name: str\n+\n+\n+def parse_customer(data: dict[str, Any]) -> Customer:\n+    name = data[\"full_name\"] if \"full_name\" in data else data[\"display_name\"]\n+    return Customer(id=data[\"id\"], name=name)\n+\n+\n def greeting(client: httpx.Client, customer_id: str) -> str:\n     response = client.get(f\"/customers/{customer_id}\")\n     response.raise_for_status()\n-    return f\"Hello, {response.json()['full_name']}!\"\n+    customer = parse_customer(response.json())\n+    return f\"Hello, {customer.name}!\"\n \n \n def is_known(client: httpx.Client, customer_id: str) -> bool:\ndiff --git a/tests/test_customers.py b/tests/test_customers.py\nindex 413bdda..c3a6c25 100644\n--- a/tests/test_customers.py\n+++ b/tests/test_customers.py\n@@ -1,6 +1,6 @@\n import httpx\n \n-from demo_consumer.customers import greeting, is_known\n+from demo_consumer.customers import Customer, greeting, is_known, parse_customer\n \n \n def client() -> httpx.Client:\n@@ -12,9 +12,38 @@ def client() -> httpx.Client:\n     return httpx.Client(transport=transport, base_url=\"https://api.example.com\")\n \n \n+def new_client() -> httpx.Client:\n+    def respond(request: httpx.Request) -> httpx.Response:\n+        assert request.url.path == \"/customers/c1\"\n+        return httpx.Response(200, json={\"id\": \"c1\", \"display_name\": \"Sam Example\"})\n+\n+    transport = httpx.MockTransport(respond)\n+    return httpx.Client(transport=transport, base_url=\"https://api.example.com\")\n+\n+\n def test_greeting_uses_the_customer_name() -> None:\n     assert greeting(client(), \"c1\") == \"Hello, Sam Example!\"\n \n \n+def test_greeting_with_display_name_response() -> None:\n+    assert greeting(new_client(), \"c1\") == \"Hello, Sam Example!\"\n+\n+\n+def test_parse_customer_full_name_shape() -> None:\n+    assert parse_customer({\"id\": \"c1\", \"full_name\": \"Sam Example\"}) == Customer(\n+        id=\"c1\", name=\"Sam Example\"\n+    )\n+\n+\n+def test_parse_customer_display_name_shape() -> None:\n+    assert parse_customer({\"id\": \"c1\", \"display_name\": \"Sam Example\"}) == Customer(\n+        id=\"c1\", name=\"Sam Example\"\n+    )\n+\n+\n def test_known_customer() -> None:\n     assert is_known(client(), \"c1\")\n+\n+\n+def test_known_customer_with_display_name_response() -> None:\n+    assert is_known(new_client(), \"c1\")\n",
+      "builds_on_lesson": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Tests",
+          "command": "pytest",
+          "passed": true
+        },
+        {
+          "name": "Tests against the new API",
+          "command": "pytest with new API responses",
+          "passed": true
+        },
+        {
+          "name": "Original tests against the new API",
+          "command": "pytest with new API responses",
+          "passed": true
+        }
+      ],
+      "problems": [],
+      "works_with_old_format": true,
+      "selected": false
+    }
+  ]
+}

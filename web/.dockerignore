@@ -1,6 +1,7 @@
 *
 !app
 !components
+!public
 !next.config.ts
 !package.json
 !pnpm-lock.yaml

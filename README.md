@@ -4,6 +4,8 @@ An open-source, self-hosted agent system that maintains your software's external
 
 Connect a repository, Fireplace maps which code depends on which APIs, watch those APIs for changes, trace if a change breaks, test repairs in isolated workspaces, and open a pull request with a verified fix. Fireplace never merges to main and only opens pull requests.
 
+> **Status: early.** Fireplace can detect removed, renamed, moved and retyped response fields in a Python project, repair the code and open a pull request. The dashboard, scheduled monitoring and other languages are still to come. See the [build log](docs/BUILD_LOG.md).
+
 ## How it works
 
 | Component | Role |
@@ -30,7 +32,7 @@ backend/    API, Orchestrator, runtime and memory interfaces, SQL schema
 web/        Dashboard 
 deploy/     Local PostgreSQL with Docker Compose
 examples/   A small API with a breaking change, and a project it breaks
-docs/       Project brief
+docs/       Project brief and build log
 ```
 
 ## Development
@@ -71,6 +73,30 @@ uv run python -m fireplace.check
 ```
 
 The check sends one very short request to the Claude API. It never prints your keys.
+
+### Try it
+
+These need [oasdiff](https://github.com/oasdiff/oasdiff). To see what the example API change breaks, with the tests run in a Sprite:
+
+```sh
+uv run python -m fireplace.detect examples/demo_consumer examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --simulate
+```
+
+To repair the harder example, which has three breaking changes and a URL built at run time, and print the patch:
+
+```sh
+uv run python -m fireplace.repair examples/orders_consumer examples/demo_api/orders.v1.yaml examples/demo_api/orders.v2.yaml --local
+```
+
+To repair a GitHub repository that holds a copy of `examples/demo_consumer`, install your GitHub App on it and run:
+
+```sh
+uv run python -m fireplace.repair OWNER/NAME examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml
+```
+
+Add `--dry-run` to print the patch without opening a pull request.
+
+Repairs use the Claude API, within the spending limits set in `.env`.
 
 ## Licence
 

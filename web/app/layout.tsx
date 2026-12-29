@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Fraunces } from "next/font/google";
 import type { ReactNode } from "react";
+import { SiteNav } from "@/components/site-nav";
 import "./globals.css";
+
+const ADOBE_FONTS_PROJECT = "fpm7tyt";
+
+// Added by a script so a slow Adobe server cannot hold back the page. The fallback font shows meanwhile.
+const LOAD_ADOBE_FONTS = `document.head.append(Object.assign(document.createElement("link"), {
+  rel: "stylesheet", href: "https://use.typekit.net/${ADOBE_FONTS_PROJECT}.css" }))`;
+
+const fallback = Fraunces({ subsets: ["latin"], axes: ["SOFT", "opsz"], variable: "--font-fallback" });
 
 export const metadata: Metadata = {
   title: "Fireplace",
@@ -10,14 +19,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={fallback.variable}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LOAD_ADOBE_FONTS }} />
+      </head>
       <body>
-        <nav aria-label="Main">
-          <Link href="/">Fireplace</Link>
-          <Link href="/dependencies">Dependency Explorer</Link>
-          <Link href="/impact">Change Impact</Link>
-          <Link href="/repairs">Repair History</Link>
-        </nav>
+        <SiteNav />
         <main>{children}</main>
       </body>
     </html>

@@ -1,0 +1,129 @@
+.home {
+  display: grid; justify-items: center; align-content: center; box-sizing: border-box;
+  max-width: min(36.5rem, 58svh); min-height: calc(100svh - 3rem); margin: 0 auto; padding-block: 3rem; text-align: center;
+}
+.home h1, .home p { margin: 0; width: 100%; }
+.home h1 svg, .home p svg { display: block; width: 100%; overflow: visible; }
+.home text { fill: currentColor; font-family: var(--font-heading); text-anchor: middle; }
+.title { font-size: 132px; font-weight: 600; letter-spacing: -1px; }
+/* Wider than the drawing, so the letters stay readable. */
+.home .description { width: max(100%, 36.5rem); }
+.description text { font-size: 26px; }
+.description span { display: none; }
+.hint text { font-size: 37px; font-weight: 700; }
+.hint .next { font-size: 31px; font-weight: 500; }
+.views { display: none; }
+
+.drawing { container-type: inline-size; }
+.doodle { position: relative; width: 100%; min-width: 345px; }
+.doodle svg { display: block; width: 100%; overflow: visible; }
+/* Ends inside the drawing, so it never sits behind the text. The snow falls in front of it. */
+.doodle::before {
+  content: ""; position: absolute; inset: 0; z-index: -2;
+  background: radial-gradient(circle closest-side at 50% 58%, #6b6fdd, #7478e4 50%, #9698f1 70%, #cfd0fb 86%, #fff0);
+}
+.snow { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.snow i {
+  position: absolute; top: -12px; border-radius: 50%; background: radial-gradient(circle, #d3c8fa 25%, #e3dcfc 55%, #efeafe00 72%);
+  animation: snow 14s linear infinite;
+}
+/* Some flakes melt on the way down, at two different heights. */
+.snow i:nth-child(5n + 2) { animation-name: snow, melt-early; }
+.snow i:nth-child(5n + 4) { animation-name: snow, melt-late; }
+.art, .label { pointer-events: none; }
+
+/* Pinecone's logo must stay at least 24 px tall. */
+.logo { transform-box: fill-box; transform-origin: center; }
+@container (max-width: 470px) { .logo { transform: scale(1.35); } }
+@container (max-width: 560px) { .card, .tag { --size: 1.4; } }
+
+.tongue, .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: burn 1.5s ease-in-out infinite; }
+.flame { animation: sway 1.9s ease-in-out infinite; }
+.firelight { opacity: .4; animation: glow 1.7s ease-in-out infinite; }
+.halo { opacity: .55; animation: glow 2.3s ease-in-out infinite; }
+.ember { fill: #ffd27a; opacity: 0; animation: rise 3s linear infinite; }
+.light { animation: twinkle 2.8s ease-in-out infinite; }
+.balloon { animation: float 5s ease-in-out infinite alternate; }
+
+.stocking path { fill: transparent; stroke: none; }
+.stocking image { pointer-events: none; }
+.stocking:focus { outline: none; }
+.stocking:focus-visible path { stroke: #ffb648; stroke-width: 8; }
+.swing { transform-origin: 0 0; }
+.stocking:is(:hover, :focus-visible) .swing { animation: swing 1.3s ease-in-out infinite; }
+
+.card { transform: scale(var(--size, 1)); }
+.present { cursor: pointer; outline: none; }
+.present image, .present .shine, .present .spark, .present .tag { pointer-events: none; }
+.target { fill: transparent; }
+.present:focus-visible .target { stroke: #ffb648; stroke-width: 6; }
+.lid { transform-box: fill-box; transform-origin: 10% 90%; transition: transform .35s cubic-bezier(.3, 1.6, .6, 1); }
+.shine, .spark, .tag { opacity: 0; transition: opacity .2s; }
+.spark { fill: #ffd860; stroke: #1d1b3b; stroke-width: 2.5; }
+.tag { transform: translateY(105px) scale(.1); transition: transform .4s cubic-bezier(.3, 1.6, .6, 1), opacity .15s; }
+.tag path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
+.home .tag text { fill: #1d1b3b; font-size: 31px; font-weight: 700; }
+.home .tag .about { font-size: 19px; font-weight: 500; }
+.present:is(:hover, :focus-visible, .open) .lid { transform: translate(-62px, 4px) rotate(-48deg); }
+.present:is(:hover, :focus-visible, .open) :is(.shine, .spark) { opacity: 1; }
+.present:is(:hover, :focus-visible, .open) .spark { animation: twinkle 1.6s ease-in-out infinite; }
+.present:is(:hover, :focus-visible, .open) .tag { opacity: 1; transform: translateY(0) scale(var(--size, 1)); }
+
+.label { opacity: 0; transition: opacity .15s; }
+.label path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
+.label text { fill: #1d1b3b; font-size: 30px; font-weight: 700; }
+.label .about { font-size: 20px; font-weight: 500; }
+.doodle svg:has(.stocking:nth-of-type(1):is(:hover, :focus-visible)) .label:nth-last-of-type(3),
+.doodle svg:has(.stocking:nth-of-type(2):is(:hover, :focus-visible)) .label:nth-last-of-type(2),
+.doodle svg:has(.stocking:nth-of-type(3):is(:hover, :focus-visible)) .label:nth-last-of-type(1) { opacity: 1; }
+
+@keyframes burn {
+  0%, 100% { transform: scale(1, .86) skewX(3deg); }
+  25% { transform: scale(.92, 1.08) skewX(-5deg); }
+  50% { transform: scale(1.05, .94) skewX(4deg); }
+  75% { transform: scale(.9, 1.16) skewX(-2deg); }
+}
+@keyframes sway {
+  0%, 100% { transform: scale(1) skewX(0); }
+  30% { transform: scale(.92, 1.16) skewX(-7deg); }
+  55% { transform: scale(1.06, .9) skewX(5deg); }
+  80% { transform: scale(.95, 1.1) skewX(3deg); }
+}
+@keyframes glow { 0%, 100% { opacity: .35; } 40% { opacity: .75; } 70% { opacity: .5; } }
+@keyframes rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 1; }
+  60% { transform: translate(8px, -85px); opacity: .9; }
+  100% { transform: translate(-6px, -140px); opacity: 0; }
+}
+@keyframes snow {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(14px, 27vh); }
+  50% { transform: translate(-6px, 54vh); }
+  75% { transform: translate(12px, 81vh); }
+  100% { transform: translate(0, 108vh); }
+}
+@keyframes melt-early { 0%, 28% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes melt-late { 0%, 42% { opacity: 1; } 62%, 100% { opacity: 0; } }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .08; } }
+@keyframes float { from { transform: translateY(5px); } to { transform: translateY(-9px); } }
+@keyframes swing { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .home .snow { display: none; }
+  .home *, .home .stocking .swing, .home .present .spark { animation: none; transition: none; }
+}
+@media (hover: none), (max-width: 40rem) {
+  .views { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+  .views a { display: block; padding: .7rem 1rem; border: 2px solid currentColor; border-radius: .8rem; font-family: var(--font-heading); font-weight: 700; text-decoration: none; }
+}
+@media (max-width: 40rem) {
+  main:has(.home) { overflow-x: clip; }
+  .home { max-width: none; }
+  .home .description { width: 100%; }
+  .home .description svg { display: none; }
+  .description span { display: block; padding: .3rem 1rem .8rem; font-family: var(--font-heading); font-size: 1.1rem; line-height: 1.35; }
+  .title { font-size: 172px; }
+  .hint text { font-size: 41px; }
+  .hint .next { font-size: 38px; }
+}

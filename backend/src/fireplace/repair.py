@@ -27,10 +27,10 @@ from psycopg.types.json import Jsonb
 from fireplace.config import Settings
 from fireplace.detect import Detection, detect, fingerprint
 from fireplace.export import Run, snapshot
-from fireplace.github.app import GitHubApp, Repository
+from fireplace.github.app import Repository
+from fireplace.github.connector import NotAllowed
 from fireplace.memory import MemoryRecord
 from fireplace.memory.code import related as find_related
-from fireplace.memory.pinecone_store import PineconeMemory
 from fireplace.orchestrator import repairer, researcher
 from fireplace.orchestrator.model import BudgetExceeded, Model
 from fireplace.orchestrator.researcher import Strategy
@@ -39,6 +39,7 @@ from fireplace.orchestrator.verifier import Files, verify
 from fireplace.runtime import Runtime
 from fireplace.runtime.archive import pack
 from fireplace.runtime.sprites import SpritesError, SpritesRuntime
+from fireplace.services import NotConfigured, Services, require
 from fireplace_agent.contracts import CandidateVerdict, RepairCandidate
 from fireplace_agent.roles.cartographer import function_sources
 
@@ -279,22 +280,19 @@ async def repair(
     `export` names a file to write the whole run to, including the code of the repository.
     A local folder, or a dry run, gets the selected patch printed instead of a pull request.
     """
-    required = (
-        settings.database_url,
-        settings.sprites_token,
-        settings.anthropic_api_key,
-        settings.pinecone_api_key,
-    )
-    database, sprites, model_key, pinecone = (s.get_secret_value() if s else "" for s in required)
-    if not (database and sprites and model_key and pinecone):
-        raise SystemExit("a service is not configured; run fireplace.check")
+    services = Services(settings)
+    try:
+        database, sprites = require(settings.database_url), require(settings.sprites_token)
+        memory, claude = services.memory(), services.claude()
+    except NotConfigured:
+        raise SystemExit("a service is not configured; run fireplace.check") from None
     started = time.monotonic()
     repository = None
     if not local:
-        if settings.github_app_id is None or settings.github_app_private_key_path is None:
-            raise SystemExit("the GitHub App is not configured")
-        app = GitHubApp.from_file(settings.github_app_id, settings.github_app_private_key_path)
-        repository = Repository(app, target)
+        try:
+            repository = Repository(services.github(), target)
+        except NotConfigured:
+            raise SystemExit("GitHub is not configured") from None
 
     with (
         tempfile.TemporaryDirectory() as folder,
@@ -336,7 +334,6 @@ async def repair(
                 print(f"already {existing['state']}: {existing['html_url']}")
                 return Report("pull_request", pull_request=str(existing["html_url"]))
 
-        memory = PineconeMemory(pinecone, settings.pinecone_index)
         query = "; ".join(change.description for change in found.changes)
         code_query = " ".join(f"{c.operation} {c.field or ''}" for c in found.changes)
         lessons, related = await asyncio.gather(
@@ -385,7 +382,7 @@ async def repair(
             )
 
         model = Model(
-            anthropic.Anthropic(api_key=model_key, timeout=120),
+            claude,
             settings.anthropic_model,
             min(settings.run_budget_usd, remaining),
             record,
@@ -409,7 +406,7 @@ async def repair(
                 lambda: researcher.propose(model, describe(root, found, related), lessons),
                 attempt or with_model,
             )
-        print(f"model     {model.name}, about ${model.spent:.4f}")
+        print(f"model     {model.name} by {services.route('anthropic')}, about ${model.spent:.4f}")
         chosen = select(tried)
         records = lessons_from(found, tried)
         for item in records:
@@ -495,7 +492,7 @@ def main() -> None:
                 export=options.export,
             )
         )
-    except (BranchMoved, NothingTried) as error:
+    except (BranchMoved, NothingTried, NotAllowed) as error:
         raise SystemExit(str(error)) from None
 
 

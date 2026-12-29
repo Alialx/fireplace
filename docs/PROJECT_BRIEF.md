@@ -2,7 +2,7 @@
 
 Fireplace is an open-source, self-hosted system that maintains a repository's external API integrations. It maps how code depends on external APIs, detects changes to those APIs, works out which code is affected, tries repairs in isolated workspaces, and opens a pull request with a verified fix.
 
-This document describes the intended architecture and its dependencies.
+This document describes the intended architecture and its dependencies. Parts marked as planned are not built yet.
 
 ## Problem
 
@@ -23,12 +23,12 @@ External APIs, SDKs and services change constantly, and a breaking change can si
 flowchart TB
     Dev[Developer] --> Web[Dashboard: Next.js and Cytoscape.js]
     Web --> API[API: FastAPI]
-    GH[GitHub] -- webhooks --> API
+    GH[GitHub] -. webhooks, planned .-> API
     API --> DB[(PostgreSQL: graph, history, job queue)]
     Orch[Orchestrator worker] --> DB
-    Orch --> Mem[Semantic memory: Pinecone or pgvector]
+    Orch --> Mem[Semantic memory: Pinecone]
     Orch -- branches and pull requests --> GH
-    Orch --> RT[Runtime interface: Sprites or Docker]
+    Orch --> RT[Runtime interface: Sprites]
     subgraph WS[Isolated workspaces]
         Cart[Cartographer]
         Sent[Sentinel]
@@ -39,18 +39,18 @@ flowchart TB
     end
     RT --> WS
     Sent -- allowlisted --> Specs[API specifications]
-    WS -- credential kept outside --> LLM[Models: Claude API or OpenRouter]
+    WS -- credential kept outside --> LLM[Models: Claude API]
 ```
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| API | `backend/src/fireplace/api` | Serves the dashboard and receives GitHub webhooks |
+| API | `backend/src/fireplace/api` | Will serve the dashboard and receive GitHub webhooks. Only has a health check so far |
 | Orchestrator | `backend/src/fireplace/orchestrator` | Schedules jobs, stores results, updates the graph, opens pull requests |
 | Integration graph | `backend/src/fireplace/graph` | Stores and traverses dependencies |
 | Runtime | `backend/src/fireplace/runtime` | Creates, forks and destroys workspaces |
 | Memory | `backend/src/fireplace/memory` | Hybrid retrieval of past knowledge |
 | GitHub | `backend/src/fireplace/github` | GitHub App authentication and all GitHub writes |
-| Agent runner | `agent/src/fireplace_agent` | Runs one specialist role inside a workspace |
+| Agent roles | `agent/src/fireplace_agent` | Cartographer, Sentinel and Simulator, and the shared contracts |
 | Dashboard | `web` | Graph exploration, change impact and repair history |
 
 ## How a change becomes a pull request
@@ -74,9 +74,9 @@ One installation manages many repositories. Each has its own graph, API registra
 
 ## Specialist agents
 
-Every role receives a `JobRequest` as JSON on standard input and returns a `JobResult` as JSON on standard output. The contracts are Pydantic models in [`contracts.py`](../agent/src/fireplace_agent/contracts.py), shared by both sides.
+The Orchestrator calls each role directly and gets typed results back. The contracts are Pydantic models in [`contracts.py`](../agent/src/fireplace_agent/contracts.py).
 
-Cartographer, Sentinel and Simulator only parse text, so they can also run beside the Orchestrator. Researcher and Repair call a model from the Orchestrator, which keeps the key out of workspaces, and carry out their file edits and test runs in a workspace. Repository code only ever executes in a workspace.
+Cartographer, Sentinel and Simulator only parse text, so they run beside the Orchestrator. Researcher and Repair call a model from the Orchestrator, which keeps the key out of workspaces, and carry out their file edits and test runs in a workspace. Repository code only ever executes in a workspace.
 
 ### Cartographer
 
@@ -144,9 +144,9 @@ Semantic memory stores API documentation, code context, past changes and their i
 
 **Hybrid search.** Technical queries mix meaning with exact names such as `customer.default_source`, which dense embeddings alone can miss. In Pinecone, one document index holds a BM25 full-text field and a dense embedding field. A single request scores both and merges them with [reciprocal rank fusion](https://docs.pinecone.io/guides/search/hybrid-search).
 
-**Namespaces.** Each repository's private code context has its own namespace. Generalised lessons go to a shared namespace for the installation, after code, repository names and other identifying details are removed. A repository can opt out of sharing. A Pinecone search targets one namespace, so Fireplace searches both and merges the rankings itself. Lessons never leave the installation's own index.
+**Namespaces.** Each repository's private code context has its own namespace. Generalised lessons go to a shared namespace for the installation, after code, repository names and other identifying details are removed. A repository can opt out of sharing. A Pinecone search targets one namespace, so Fireplace searches each one separately, for lessons and for code. Lessons never leave the installation's own index.
 
-**Rebuilding.** A Pinecone index's schema is fixed at creation, so PostgreSQL keeps the source text of every record. That also makes it possible to move between Pinecone and pgvector, where PostgreSQL full-text search supplies the keyword ranking.
+**Rebuilding.** A Pinecone index's schema is fixed at creation, so PostgreSQL keeps the source text of every record. That would also make it possible to move to pgvector, which is planned. There, PostgreSQL full-text search supplies the keyword ranking.
 
 ## Execution runtime
 
@@ -162,9 +162,9 @@ Platform behaviour that shapes the design:
 - One command over HTTP can run for at most 10 minutes, so longer work is split into resumable steps.
 - Background processes don't keep a Sprite awake. Long steps need an open session or a keep-awake lease.
 - Plans limit how many Sprites can exist or run at once, so concurrency is configurable.
-- Fireplace targets Sprites 2, which runs in Virginia, USA. Installations with data residency requirements should use the Docker runtime.
+- Fireplace targets Sprites 2, which runs in Virginia, USA. Installations with data residency requirements will need the Docker runtime.
 
-### Docker
+### Docker (planned)
 
 For ordinary self-hosting. Checkpoints are committed images and forks are new containers. Containers share the host's kernel, so this isolates less strongly than Sprites and suits repositories the operator trusts.
 
@@ -172,10 +172,10 @@ For ordinary self-hosting. Checkpoints are committed images and forks are new co
 
 - **GitHub access:** only the Orchestrator holds GitHub App credentials, and uses short-lived installation tokens. The App needs read access to metadata and write access to contents and pull requests. Workspaces never receive a write token.
 - **Network:** workspaces can reach only an allowlist, such as package registries, registered specifications and the model endpoint. Sprites enforce it outside the virtual machine. An allowlist limits destinations, not what is sent to them, so it is kept narrow.
-- **Model credentials:** the model provider's key stays outside workspaces, and calls pass through a connector or proxy that adds it.
+- **Provider credentials:** the keys for Claude and Pinecone stay outside workspaces. With Sprites, calls can pass through connectors that add the key. One gateway Sprite is set aside for this. It never runs repository code, and workspaces are refused by the connectors' access policy.
 - **Prompt injection:** text in code, specifications or documentation can try to steer an agent. Agents have no write credentials, their output is validated, patches are checked in a clean workspace, and a person reviews the result.
 - **Specification URLs:** requests to private and link-local addresses are refused, and response size and time are limited.
-- **Webhooks:** signatures are checked before a payload is used.
+- **Webhooks (planned):** signatures must be checked before a payload is used.
 - **Data shared with providers:** code excerpts go to the configured model provider, and code context to Pinecone when it is enabled. With Sprites, the repository itself runs on Fly.io.
 
 ## GitHub pull requests
@@ -214,11 +214,10 @@ The API, worker and dashboard are separate processes in all three.
 | Service | Purpose | Required | Alternative |
 | --- | --- | --- | --- |
 | PostgreSQL | Graph, history and job queue | Yes | Supabase or any PostgreSQL host |
-| Fly.io Sprites | Isolated execution | Default runtime | Docker |
-| Pinecone | Semantic memory | Default store | pgvector |
-| Claude API | Model access | Default provider | OpenRouter |
-| GitHub App | Repository access, webhooks, pull requests | Yes | None planned |
-| Sentry | Fireplace's own error monitoring | No | Leave unset |
+| Fly.io Sprites | Isolated execution | Yes | Docker (planned) |
+| Pinecone | Semantic memory | Yes | pgvector (planned) |
+| Claude API | Model access | Yes | OpenRouter (planned) |
+| GitHub App | Repository access and pull requests | Yes | A Sprites connector |
 
 ### Backend and agents: Python 3.12 or later
 
@@ -228,10 +227,10 @@ The API, worker and dashboard are separate processes in all three.
 | Pydantic, pydantic-settings | Contracts and configuration |
 | psycopg | PostgreSQL access |
 | anthropic | Claude API client |
-| HTTPX | Sprites, GitHub, OpenRouter and specification requests |
+| HTTPX | Sprites, GitHub and specification requests |
 | PyJWT | GitHub App authentication |
 | pinecone | Pinecone client |
-| tree-sitter and its Python and TypeScript grammars | Code analysis |
+| tree-sitter and its Python grammar | Code analysis |
 | PyYAML | Reading OpenAPI documents |
 | oasdiff (command-line tool) | Specification comparison |
 | uv, pytest, Ruff, mypy | Development |

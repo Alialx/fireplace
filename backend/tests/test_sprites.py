@@ -72,6 +72,37 @@ def test_deleting_a_missing_sprite_is_not_an_error() -> None:
     asyncio.run(runtime(lambda _: httpx.Response(404, json={"error": "not_found"})).destroy("a"))
 
 
+@pytest.mark.parametrize("deleted_before", [True, False])
+def test_the_place_of_a_deleted_sprite_is_waited_for(
+    deleted_before: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def no_wait(_: float) -> None: ...
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        forks.append(1)
+        full = len(forks) < 3
+        body = {"error": "Your plan is limited.", "code": "free_plan_limit"}
+        return httpx.Response(402, json=body) if full else httpx.Response(200, text="{}")
+
+    async def scenario() -> None:
+        sprites = runtime(respond)
+        if deleted_before:
+            await sprites.destroy("old")
+        await sprites.fork("base", "checkpoint", "new")
+
+    forks: list[int] = []
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
+    if deleted_before:
+        asyncio.run(scenario())
+        assert len(forks) == 3
+    else:
+        with pytest.raises(SpritesError, match="free_plan_limit"):
+            asyncio.run(scenario())
+        assert len(forks) == 1
+
+
 @pytest.mark.skipif(not os.getenv("FIREPLACE_LIVE_TESTS"), reason="uses real Sprites")
 def test_live_forks_run_the_demo_tests_in_isolation() -> None:
     token = Settings().sprites_token
@@ -91,14 +122,14 @@ def test_live_forks_run_the_demo_tests_in_isolation() -> None:
                 install = await sprites.exec(base, ["uv", "sync", "--frozen"], cwd=repo)
                 assert install.exit_code == 0, install.stderr
                 checkpoint = await sprites.checkpoint(base)
+                # One after the other, because small plans only allow a few Sprites at a time.
                 await sprites.fork(base, checkpoint, clean)
+                clean_result = await sprites.exec(clean, run_tests, cwd=repo)
+                await sprites.destroy(clean)
                 await sprites.fork(base, checkpoint, broken)
                 edit = "sed -i s/full_name/display_name/ src/demo_consumer/customers.py"
                 assert (await sprites.exec(broken, ["sh", "-c", edit], cwd=repo)).exit_code == 0
-                return (
-                    await sprites.exec(broken, run_tests, cwd=repo),
-                    await sprites.exec(clean, run_tests, cwd=repo),
-                )
+                return await sprites.exec(broken, run_tests, cwd=repo), clean_result
             finally:
                 for name in (broken, clean, base):
                     await sprites.destroy(name)

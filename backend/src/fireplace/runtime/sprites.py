@@ -5,6 +5,7 @@ The official Python client has no fork operation, which every job here depends o
 
 import asyncio
 import json
+import time
 import uuid
 from collections.abc import Sequence
 from typing import Any, Self
@@ -17,6 +18,7 @@ API_URL = "https://api.sprites.dev/v1/sprites"
 API_VERSION = "2026-12-01"
 MAX_EXEC_SECONDS = 600
 MAX_ATTEMPTS = 4
+SLOT_SECONDS = 20  # a deleted Sprite counts toward the plan's limit for a moment longer
 
 
 class SpritesError(Exception):
@@ -30,6 +32,8 @@ def _error_code(body: Any) -> str:
     error = body.get("error") if isinstance(body, dict) else None
     if isinstance(error, dict):
         error = error.get("code")
+    elif error and isinstance(body.get("code"), str):
+        error = body["code"]  # then `error` is a sentence
     return str(error or "unknown_error")
 
 
@@ -55,6 +59,7 @@ class SpritesRuntime:
             timeout=httpx.Timeout(300, connect=15),
             transport=transport,
         )
+        self._destroyed_at = float("-inf")
 
     async def __aenter__(self) -> Self:
         return self
@@ -65,6 +70,11 @@ class SpritesRuntime:
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             response = await self._client.request(method, API_URL + path, **kwargs)
+            while response.status_code == 402 and time.monotonic() < (
+                self._destroyed_at + SLOT_SECONDS
+            ):
+                await asyncio.sleep(1)
+                response = await self._client.request(method, API_URL + path, **kwargs)
             if response.status_code != 429 or attempt == MAX_ATTEMPTS:
                 break
             await asyncio.sleep(min(float(response.headers.get("Retry-After", 2)), 60))
@@ -146,6 +156,7 @@ class SpritesRuntime:
     async def destroy(self, name: str) -> None:
         try:
             await self._request("DELETE", f"/{name}")
+            self._destroyed_at = time.monotonic()
         except SpritesError as error:
             if error.status != 404:
                 raise

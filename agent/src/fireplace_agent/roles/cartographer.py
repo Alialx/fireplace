@@ -14,7 +14,6 @@ from fireplace_agent.contracts import (
     CodeLocation,
     GraphEdge,
     GraphNode,
-    JobRequest,
     RepositoryMap,
 )
 
@@ -199,10 +198,3 @@ def map_repository(root: Path, document: dict[str, Any], provider: str) -> Repos
         edges=list(reversed(unique.values())),
         unresolved=unresolved,
     )
-
-
-def handle(request: JobRequest) -> dict[str, Any]:
-    payload = request.payload
-    document = openapi.load(payload["spec"])
-    result = map_repository(Path(payload["repository"]), document, payload["provider"])
-    return result.model_dump(mode="json")

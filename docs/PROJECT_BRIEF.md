@@ -146,7 +146,7 @@ Semantic memory stores API documentation, code context, past changes and their i
 
 **Namespaces.** Each repository's private code context has its own namespace. Generalised lessons go to a shared namespace for the installation, after code, repository names and other identifying details are removed. A repository can opt out of sharing. A Pinecone search targets one namespace, so Fireplace searches each one separately, for lessons and for code. Lessons never leave the installation's own index.
 
-**Rebuilding.** A Pinecone index's schema is fixed at creation, so PostgreSQL keeps the source text of every record. That would also make it possible to move to pgvector, which is planned. There, PostgreSQL full-text search supplies the keyword ranking.
+**Rebuilding.** A Pinecone index's schema is fixed at creation, so PostgreSQL keeps the source text of every record.
 
 ## Execution runtime
 
@@ -162,17 +162,13 @@ Platform behaviour that shapes the design:
 - One command over HTTP can run for at most 10 minutes, so longer work is split into resumable steps.
 - Background processes don't keep a Sprite awake. Long steps need an open session or a keep-awake lease.
 - Plans limit how many Sprites can exist or run at once, so concurrency is configurable.
-- Fireplace targets Sprites 2, which runs in Virginia, USA. Installations with data residency requirements will need the Docker runtime.
-
-### Docker (planned)
-
-For ordinary self-hosting. Checkpoints are committed images and forks are new containers. Containers share the host's kernel, so this isolates less strongly than Sprites and suits repositories the operator trusts.
+- Fireplace targets Sprites 2, which runs in Virginia, USA. It does not suit installations that must keep their data elsewhere.
 
 ## Security
 
-- **GitHub access:** only the Orchestrator holds GitHub App credentials, and uses short-lived installation tokens. The App needs read access to metadata and write access to contents and pull requests. Workspaces never receive a write token.
+- **GitHub access:** only the Orchestrator can write to GitHub, through a connector or with a GitHub App's short-lived installation tokens. The App needs read access to metadata and write access to contents and pull requests. Workspaces never receive a write token.
 - **Network:** workspaces can reach only an allowlist, such as package registries, registered specifications and the model endpoint. Sprites enforce it outside the virtual machine. An allowlist limits destinations, not what is sent to them, so it is kept narrow.
-- **Provider credentials:** the keys for Claude and Pinecone stay outside workspaces. With Sprites, calls can pass through connectors that add the key. One gateway Sprite is set aside for this. It never runs repository code, and workspaces are refused by the connectors' access policy.
+- **Provider credentials:** the keys for Claude and Pinecone stay outside workspaces. With Sprites, calls can pass through connectors that add the key. Fireplace runs in the one Sprite that may use them. It never runs repository code there, and workspaces are refused by the connectors' access policy. That Sprite also holds the database and the Sprites token.
 - **Prompt injection:** text in code, specifications or documentation can try to steer an agent. Agents have no write credentials, their output is validated, patches are checked in a clean workspace, and a person reviews the result.
 - **Specification URLs:** requests to private and link-local addresses are refused, and response size and time are limited.
 - **Webhooks (planned):** signatures must be checked before a payload is used.
@@ -193,19 +189,15 @@ Cytoscape.js draws the graph. The API returns only the part being viewed, so lar
 ## Onboarding a repository
 
 1. Deploy a Fireplace instance.
-2. Install the GitHub App and select repositories.
+2. Connect GitHub and list the repositories.
 3. Cartographer scans the code and builds the initial graph.
 4. Register specifications, using those Fireplace discovers or URLs supplied by hand.
 5. Set a monitoring schedule.
 6. Enable autonomous repairs. Until then, Fireplace only reports changes and their impact.
 
-## Deployment options
+## Deployment
 
-- **Docker Compose:** local and self-hosted installations.
-- **Fly.io:** hosted API, worker and dashboard, with Sprites for execution.
-- **Kubernetes:** larger teams with many repositories.
-
-The API, worker and dashboard are separate processes in all three.
+The worker and database run in one Fly.io Sprite, and each repair in separate ones. The dashboard is a small Fly.io app.
 
 ## Dependencies
 
@@ -213,11 +205,11 @@ The API, worker and dashboard are separate processes in all three.
 
 | Service | Purpose | Required | Alternative |
 | --- | --- | --- | --- |
-| PostgreSQL | Graph, history and job queue | Yes | Supabase or any PostgreSQL host |
-| Fly.io Sprites | Isolated execution | Yes | Docker (planned) |
-| Pinecone | Semantic memory | Yes | pgvector (planned) |
+| PostgreSQL | Graph, history and job queue | Yes, inside the Sprite | Any PostgreSQL host |
+| Fly.io Sprites | Isolated execution | Yes | None |
+| Pinecone | Semantic memory | Yes | None |
 | Claude API | Model access | Yes | OpenRouter (planned) |
-| GitHub App | Repository access and pull requests | Yes | A Sprites connector |
+| GitHub | Repository access and pull requests | Yes, by connector | A GitHub App |
 
 ### Backend and agents: Python 3.12 or later
 

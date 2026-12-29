@@ -191,7 +191,9 @@ The public site is a read-only demo without sign-in. A visitor picks a ready-mad
 - [ ] Dependency Explorer: the integration graph, with the code behind each function.
 - [ ] Change Impact: pick an API change and see the affected code light up.
 - [ ] Repair History: compare the repairs that were tried, with their patches and checks.
-- [ ] Copy `public/` in `web/Dockerfile` if images are added.
+- [x] Copy `public/` in `web/Dockerfile`.
+- [x] Home page with links to the three views.
+- [ ] Check Fly.io's rules for showing its mascot, which is redrawn on the home page.
 - [ ] Deploy to Fly.io and check the page on a phone.
 
 Later, only if people use Fireplace with their own repositories through the site:

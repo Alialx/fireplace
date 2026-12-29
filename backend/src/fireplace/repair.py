@@ -10,6 +10,7 @@ import io
 import json
 import tarfile
 import tempfile
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
@@ -25,6 +26,7 @@ from psycopg.types.json import Jsonb
 
 from fireplace.config import Settings
 from fireplace.detect import Detection, detect, fingerprint
+from fireplace.export import Run, snapshot
 from fireplace.github.app import GitHubApp, Repository
 from fireplace.memory import MemoryRecord
 from fireplace.memory.code import related as find_related
@@ -32,7 +34,7 @@ from fireplace.memory.pinecone_store import PineconeMemory
 from fireplace.orchestrator import repairer, researcher
 from fireplace.orchestrator.model import BudgetExceeded, Model
 from fireplace.orchestrator.researcher import Strategy
-from fireplace.orchestrator.simulate import judge, passing_linters, prepare, run_tests
+from fireplace.orchestrator.simulate import Outcome, judge, passing_linters, prepare, run_tests
 from fireplace.orchestrator.verifier import Files, verify
 from fireplace.runtime import Runtime
 from fireplace.runtime.archive import pack
@@ -48,6 +50,10 @@ class BranchMoved(Exception):
     """The default branch changed during the repair, so the result may no longer fit."""
 
 
+class NothingTried(Exception):
+    """Every attempt was stopped by a service, so nothing was learned about the repairs."""
+
+
 @dataclass(frozen=True)
 class Report:
     status: Literal["no_change", "no_impact", "reported", "printed", "pull_request", "unresolved"]
@@ -61,6 +67,13 @@ class Tried:
     verdict: CandidateVerdict
     files: Files
     works_with_old: bool  # so it can be merged before the provider switches
+    builds_on: int | None = None  # number of the recalled lesson behind the strategy
+
+
+@dataclass(frozen=True)
+class Simulation:
+    outcome: Outcome = "inconclusive"
+    output: str = ""
 
 
 def unpack(archive: bytes, target: Path) -> Path:
@@ -98,12 +111,14 @@ async def try_strategies(
     related: Sequence[str],
     strategies: Callable[[], list[Strategy]],
     attempt: Attempt,
-) -> list[Tried]:
+) -> tuple[Simulation, list[Tried]]:
     """Try each strategy in its own copy of the repository, and verify it in another."""
     base = f"fireplace-{uuid.uuid4().hex[:8]}"
     affected = {key.split("::")[0] for key in affected_keys(found, related)}
     material = describe(root, found, related)
     tried: list[Tried] = []
+    simulation = Simulation()
+    stopped = None
     try:
         print(f"workspace {base} (Fly.io Sprite)")
         await prepare(runtime, base, root, found.contract)
@@ -111,8 +126,9 @@ async def try_strategies(
         broken = await run_tests(runtime, base, new_contract=True)
         outcome = judge(baseline, broken)
         print(f"simulated {outcome}")
+        simulation = Simulation(outcome, broken.stdout)
         if outcome != "breaks":
-            return tried
+            return simulation, tried
         linters = await passing_linters(runtime, base)
         checkpoint = await runtime.checkpoint(base)
         for number, strategy in enumerate(strategies(), start=1):
@@ -129,7 +145,9 @@ async def try_strategies(
                 )
             except (anthropic.APIError, httpx.HTTPError, SpritesError) as error:
                 # One failed attempt says nothing about the other strategies.
-                print(f"  stopped: {type(error).__name__}")
+                # A Sprites error holds the service's own explanation, and no keys.
+                stopped = str(error) if isinstance(error, SpritesError) else type(error).__name__
+                print(f"  stopped: {stopped}")
                 continue
             finally:
                 for name in names:
@@ -140,12 +158,14 @@ async def try_strategies(
                 print(f"  FAIL  {problem}")
             if verdict.passed:
                 print(f"  {'also works' if works_with_old else 'does not work'} with the old API")
-            tried.append(Tried(candidate, verdict, files, works_with_old))
+            tried.append(Tried(candidate, verdict, files, works_with_old, strategy.builds_on))
     except BudgetExceeded as error:
         print(f"stopped   spending limit reached ({error})")
     finally:
         await runtime.destroy(base)
-    return tried
+    if stopped and not tried:
+        raise NothingTried(f"every attempt was stopped by a service: {stopped}")
+    return simulation, tried
 
 
 def select(tried: Sequence[Tried]) -> Tried | None:
@@ -251,10 +271,12 @@ async def repair(
     dry_run: bool = False,
     versions: tuple[UUID, UUID] | None = None,
     report_only: bool = False,
+    export: Path | None = None,
 ) -> Report:
     """Find what an API change breaks, and open a pull request with a verified repair.
 
     With `report_only` it stops before the repair, so no model is called and nothing is run.
+    `export` names a file to write the whole run to, including the code of the repository.
     A local folder, or a dry run, gets the selected patch printed instead of a pull request.
     """
     required = (
@@ -266,6 +288,7 @@ async def repair(
     database, sprites, model_key, pinecone = (s.get_secret_value() if s else "" for s in required)
     if not (database and sprites and model_key and pinecone):
         raise SystemExit("a service is not configured; run fireplace.check")
+    started = time.monotonic()
     repository = None
     if not local:
         if settings.github_app_id is None or settings.github_app_private_key_path is None:
@@ -378,7 +401,7 @@ async def repair(
             return await repairer.attempt(runtime, name, model, strategy, material, linters)
 
         async with SpritesRuntime(sprites) as runtime:
-            tried = await try_strategies(
+            simulation, tried = await try_strategies(
                 runtime,
                 root,
                 found,
@@ -398,6 +421,21 @@ async def repair(
         if records:
             await memory.upsert(LESSONS, records)
             print(f"learned   {len(records)} lessons (Pinecone)")
+
+        if export:
+            run = Run(
+                Path(target).resolve().name if local else target,
+                provider,
+                commit,
+                model.name,
+                model.spent,
+                time.monotonic() - started,
+            )
+            sources = function_sources(root)
+            data = snapshot(run, found, related, sources, lessons, simulation, tried, chosen)
+            text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+            export.write_text(text, encoding="utf-8", newline="\n")
+            print(f"exported  {export}, which includes source code")
 
         if chosen:
             print(f"selected  {chosen.candidate.strategy}")
@@ -442,6 +480,7 @@ def main() -> None:
     parser.add_argument("--provider", default="demo")
     parser.add_argument("--local", action="store_true", help="repair a folder, print the patch")
     parser.add_argument("--dry-run", action="store_true", help="print the patch, open nothing")
+    parser.add_argument("--export", type=Path, metavar="FILE", help="also save the run as JSON")
     options = parser.parse_args()
     try:
         asyncio.run(
@@ -453,9 +492,10 @@ def main() -> None:
                 options.provider,
                 local=options.local,
                 dry_run=options.dry_run,
+                export=options.export,
             )
         )
-    except BranchMoved as error:
+    except (BranchMoved, NothingTried) as error:
         raise SystemExit(str(error)) from None
 
 

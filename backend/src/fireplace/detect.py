@@ -19,7 +19,7 @@ from fireplace.graph import store
 from fireplace.orchestrator.simulate import simulate
 from fireplace.runtime.sprites import SpritesRuntime
 from fireplace_agent import openapi
-from fireplace_agent.contracts import ApiChange, CodeLocation, GraphNode
+from fireplace_agent.contracts import ApiChange, CodeLocation, GraphNode, RepositoryMap
 from fireplace_agent.impact import trace
 from fireplace_agent.roles.cartographer import map_repository
 from fireplace_agent.roles.sentinel import compare
@@ -47,7 +47,11 @@ class Detection:
     changes: list[ApiChange]
     affected: list[tuple[ApiChange, GraphNode, float]]
     contract: list[dict[str, Any]]
-    unresolved: list[CodeLocation]
+    graph: RepositoryMap
+
+    @property
+    def unresolved(self) -> list[CodeLocation]:
+        return self.graph.unresolved
 
 
 def detect(
@@ -99,7 +103,7 @@ def detect(
             connection, repository_id, versions, changes, affected, commit
         )
     contract = build_contract(old, new)
-    return Detection(repository_id, investigation, changes, affected, contract, graph.unresolved)
+    return Detection(repository_id, investigation, changes, affected, contract, graph)
 
 
 def main() -> None:

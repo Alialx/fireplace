@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info:
+  title: Example Shipping API
+  version: 2.0.0
+servers:
+- url: https://shipping.example.com
+paths:
+  /shipments/{shipment_id}:
+    get:
+      operationId: getShipment
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - tracking
+                - delivery
+                properties:
+                  id:
+                    type: string
+                  tracking:
+                    type: object
+                    required:
+                    - number
+                    - active
+                    properties:
+                      number:
+                        type: string
+                      active:
+                        type: boolean
+                  delivery:
+                    type: object
+                    required:
+                    - estimated_date
+                    properties:
+                      estimated_date:
+                        type: string
+  /shipping-prices/{country}:
+    get:
+      operationId: getShippingPrice
+      parameters:
+      - name: country
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - country
+                - price
+                properties:
+                  country:
+                    type: string
+                  price:
+                    type: number

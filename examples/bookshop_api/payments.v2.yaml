@@ -1,0 +1,85 @@
+openapi: 3.0.3
+info:
+  title: Example Payments API
+  version: 2.0.0
+servers:
+- url: https://payments.example.com
+paths:
+  /payments:
+    post:
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - order
+              - euros
+              properties:
+                order:
+                  type: string
+                euros:
+                  type: number
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+  /payments/{payment_id}:
+    get:
+      operationId: getPayment
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - amount
+                - status
+                - card
+                - decline_reason
+                properties:
+                  id:
+                    type: string
+                  amount:
+                    type: object
+                    required:
+                    - value
+                    - currency
+                    properties:
+                      value:
+                        type: number
+                      currency:
+                        type: string
+                  status:
+                    type: string
+                  card:
+                    type: object
+                    required:
+                    - brand
+                    - last4
+                    properties:
+                      brand:
+                        type: string
+                      last4:
+                        type: string
+                  decline_reason:
+                    type: string

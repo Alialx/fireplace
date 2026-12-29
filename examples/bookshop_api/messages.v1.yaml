@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: Example Messages API
+  version: 1.0.0
+servers:
+- url: https://messages.example.com
+paths:
+  /emails:
+    post:
+      operationId: sendEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - to
+              - subject
+              - body
+              properties:
+                to:
+                  type: string
+                subject:
+                  type: string
+                body:
+                  type: string
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string

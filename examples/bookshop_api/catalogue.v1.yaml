@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Example Catalogue API
+  version: 1.0.0
+servers:
+- url: https://catalogue.example.com
+paths:
+  /books/{isbn}:
+    get:
+      operationId: getBook
+      parameters:
+      - name: isbn
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - isbn
+                - title
+                - price
+                properties:
+                  isbn:
+                    type: string
+                  title:
+                    type: string
+                  price:
+                    type: number

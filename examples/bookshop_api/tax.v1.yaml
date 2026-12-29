@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Example Tax Rates API
+  version: 1.0.0
+servers:
+- url: https://tax.example.com
+paths:
+  /tax-rates/{country}:
+    get:
+      operationId: getTaxRate
+      parameters:
+      - name: country
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - country
+                - percent
+                properties:
+                  country:
+                    type: string
+                  percent:
+                    type: number

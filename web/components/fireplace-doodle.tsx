@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { REPOSITORIES, VIEWS } from "@/components/choices";
+import { FlameDrawing } from "@/components/flame";
 
 const STOCKINGS = [477, 653, 823];
 const PRESENTS = [
@@ -131,15 +132,13 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
                   <circle className="light" cx={x} cy={y} r="25" fill="url(#bulb)" style={offset(index, 2.8)} />
                 </g>
               ))}
-
-              <image className="balloon" href="/doodle/balloon.webp" x="890" y="130" width="280" height="360" />
             </g>
 
             {VIEWS.map((view, index) => (
               <Link
                 key={view.href}
                 href={link(view.href)}
-                aria-label={`${view.name}: ${view.about}`}
+                aria-label={`Step ${index + 1}, ${view.name}: ${view.about}`}
                 className="stocking"
               >
                 <g transform={`translate(${STOCKINGS[index]},514)`}>
@@ -150,6 +149,14 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
                 </g>
               </Link>
             ))}
+            <Link href={link("/agents")} aria-label="Meet the agents" className="sprite">
+              <rect x="880" y="162" width="286" height="284" fill="transparent" />
+              <path d="M886,166 L1160,162 C1168,186 1167,212 1161,234 L1030,236 L1012,262 L1000,237 L887,238 C880,214 879,190 886,166Z" />
+              <text x="1023" y="211">Meet the agents</text>
+              <g transform="translate(926,268) scale(2.35)">
+                <FlameDrawing kind="hello" />
+              </g>
+            </Link>
             {REPOSITORIES.map((name, index) => {
               const { x, y, tag } = PRESENTS[index];
               return (
@@ -197,7 +204,7 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
               <g key={view.href} className="label" transform={`translate(${STOCKINGS[index]},740)`} aria-hidden="true">
                 <g className="card">
                   <path d="M-12,2 L0,-14 L12,2 L184,0 C194,30 193,62 185,88 L-184,90 C-193,60 -192,30 -185,1Z" />
-                  <text y="40">{view.name}</text>
+                  <text y="40">{index + 1}. {view.name}</text>
                   <text y="70" className="about">
                     {view.about}
                   </text>
@@ -214,6 +221,7 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
             <Link href={link(view.href)}>{view.name}</Link>
           </li>
         ))}
+        <li><Link href={link("/agents")}>Meet the Agents</Link></li>
       </ul>
     </>
   );

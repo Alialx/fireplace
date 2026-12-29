@@ -37,13 +37,19 @@
 @container (max-width: 470px) { .logo { transform: scale(1.35); } }
 @container (max-width: 560px) { .card, .tag { --size: 1.4; } }
 
-.tongue, .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: burn 1.5s ease-in-out infinite; }
-.flame { animation: sway 1.9s ease-in-out infinite; }
+/* These styles stay loaded on the other pages, which have a .flame and a .tag of their own. */
+.tongue, :where(.home) .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: burn 1.5s ease-in-out infinite; }
+:where(.home) .flame { animation: sway 1.9s ease-in-out infinite; }
 .firelight { opacity: .4; animation: glow 1.7s ease-in-out infinite; }
 .halo { opacity: .55; animation: glow 2.3s ease-in-out infinite; }
 .ember { fill: #ffd27a; opacity: 0; animation: rise 3s linear infinite; }
 .light { animation: twinkle 2.8s ease-in-out infinite; }
-.balloon { animation: float 5s ease-in-out infinite alternate; }
+.sprite > path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
+.home .sprite text { fill: #1d1b3b; font-size: 33px; font-weight: 700; }
+.sprite:focus { outline: none; }
+.sprite:is(:hover, :focus-visible) > path { fill: #ece8fb; }
+.sprite:focus-visible > path { stroke: #ffb648; stroke-width: 8; }
+.sprite { animation: float 5s ease-in-out infinite alternate; }
 
 .stocking path { fill: transparent; stroke: none; }
 .stocking image { pointer-events: none; }
@@ -58,10 +64,10 @@
 .target { fill: transparent; }
 .present:focus-visible .target { stroke: #ffb648; stroke-width: 6; }
 .lid { transform-box: fill-box; transform-origin: 10% 90%; transition: transform .35s cubic-bezier(.3, 1.6, .6, 1); }
-.shine, .spark, .tag { opacity: 0; transition: opacity .2s; }
+.shine, .spark, :where(.home) .tag { opacity: 0; transition: opacity .2s; }
 .spark { fill: #ffd860; stroke: #1d1b3b; stroke-width: 2.5; }
-.tag { transform: translateY(105px) scale(.1); transition: transform .4s cubic-bezier(.3, 1.6, .6, 1), opacity .15s; }
-.tag path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
+:where(.home) .tag { transform: translateY(105px) scale(.1); transition: transform .4s cubic-bezier(.3, 1.6, .6, 1), opacity .15s; }
+:where(.home) .tag path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
 .home .tag text { fill: #1d1b3b; font-size: 31px; font-weight: 700; }
 .home .tag .about { font-size: 19px; font-weight: 500; }
 .present:is(:hover, :focus-visible, .open) .lid { transform: translate(-62px, 4px) rotate(-48deg); }
@@ -106,7 +112,7 @@
 @keyframes melt-early { 0%, 28% { opacity: 1; } 46%, 100% { opacity: 0; } }
 @keyframes melt-late { 0%, 42% { opacity: 1; } 62%, 100% { opacity: 0; } }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .08; } }
-@keyframes float { from { transform: translateY(5px); } to { transform: translateY(-9px); } }
+@keyframes float { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
 @keyframes swing { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
 
 @media (prefers-reduced-motion: reduce) {

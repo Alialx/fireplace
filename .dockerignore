@@ -1,0 +1,11 @@
+# Only what the agent image needs, so secrets and local files are never sent to a builder.
+*
+!pyproject.toml
+!uv.lock
+!agent
+!backend
+!examples
+**/.venv
+**/__pycache__
+**/.env*
+**/*.pem

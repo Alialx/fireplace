@@ -23,9 +23,10 @@ from psycopg import Connection
 
 from fireplace.config import Settings
 from fireplace.fetch import FetchError, check_url, fetch
-from fireplace.github.app import GitHubApp
+from fireplace.github.connector import NotAllowed
 from fireplace.graph import store
 from fireplace.orchestrator import queue
+from fireplace.services import NotConfigured, Services
 from fireplace_agent import openapi
 from fireplace_agent.contracts import ApiChange
 from fireplace_agent.roles.sentinel import compare
@@ -225,16 +226,17 @@ def main() -> None:
         raise SystemExit("FIREPLACE_DATABASE_URL is not set")
     with psycopg.connect(settings.database_url.get_secret_value()) as connection:
         if options.command == "add":
-            if settings.github_app_id is None or settings.github_app_private_key_path is None:
-                raise SystemExit("the GitHub App is not configured")
-            app = GitHubApp.from_file(settings.github_app_id, settings.github_app_private_key_path)
             try:
-                app.token_for(options.repository)
+                Services(settings).github().token_for(options.repository)
                 provider = options.provider or check_url(options.url).host
                 register(connection, options.repository, options.url, provider, options.every)
             except httpx.HTTPStatusError as error:
                 code = error.response.status_code
-                raise SystemExit(f"the GitHub App can't use this repository ({code})") from None
+                raise SystemExit(f"GitHub does not allow this repository ({code})") from None
+            except NotConfigured:
+                raise SystemExit("GitHub is not configured") from None
+            except NotAllowed as error:
+                raise SystemExit(str(error)) from None
             except (FetchError, ValueError) as error:
                 raise SystemExit(f"the specification can't be used: {error}") from None
             print(f"watching {provider} for {options.repository}, every {options.every} hours")

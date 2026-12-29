@@ -2,13 +2,25 @@
 
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import jwt
 
 API_URL = "https://api.github.com"
 PERMISSIONS = {"contents": "write", "pull_requests": "write"}
+
+
+class GitHub(Protocol):
+    """A way to reach GitHub: the GitHub App, or a connector."""
+
+    def request(
+        self, method: str, path: str, token: str | None = None, **kwargs: Any
+    ) -> httpx.Response: ...
+
+    def repositories(self) -> list[dict[str, Any]]: ...
+
+    def token_for(self, full_name: str) -> str: ...
 
 
 class GitHubApp:
@@ -72,7 +84,7 @@ class GitHubApp:
 class Repository:
     """Reads one repository and opens pull requests in it. It has no way to merge."""
 
-    def __init__(self, app: GitHubApp, full_name: str) -> None:
+    def __init__(self, app: GitHub, full_name: str) -> None:
         self.full_name = full_name
         self._app = app
         self._token = app.token_for(full_name)

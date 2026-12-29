@@ -1,1 +1,1 @@
-"""HTTP API used by the dashboard and GitHub webhooks."""
+"""HTTP API. It only has a health check so far."""

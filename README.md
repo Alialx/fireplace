@@ -4,7 +4,7 @@ An open-source, self-hosted agent system that maintains your software's external
 
 Connect a repository, Fireplace maps which code depends on which APIs, watch those APIs for changes, trace if a change breaks, test repairs in isolated workspaces, and open a pull request with a verified fix. Fireplace never merges to main and only opens pull requests.
 
-> **Status: early.** Fireplace can detect removed, renamed, moved and retyped response fields in a Python project, repair the code and open a pull request. The dashboard, scheduled monitoring and other languages are still to come. See the [build log](docs/BUILD_LOG.md).
+> **Status: early.** Fireplace can detect removed, renamed, moved and retyped response fields in a Python project, repair the code and open a pull request. It can also watch specifications on a schedule. The dashboard and other languages are still to come. See the [build log](docs/BUILD_LOG.md).
 
 ## How it works
 
@@ -124,6 +124,35 @@ fly machine run --app "$APP" --rm --detach --vm-memory 512 \
   "registry.fly.io/$APP:v1" -- \
   python -m fireplace.repair OWNER/NAME examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --dry-run
 fly logs --app "$APP"
+```
+
+### Watch an API
+
+Fireplace can check a specification on a schedule. The version it has when you add it is the one your code is expected to work with:
+
+```sh
+uv run python -m fireplace.monitor add OWNER/NAME https://api.example.com/openapi.yaml --provider example --every 24
+uv run python -m fireplace.orchestrator.worker --once
+uv run python -m fireplace.monitor list
+```
+
+The worker checks what is due, then runs the queued jobs. Without `--once` it keeps running. A breaking change is only reported, until you ask for repairs:
+
+```sh
+uv run python -m fireplace.monitor repair OWNER/NAME           # this time
+uv run python -m fireplace.monitor auto-repair OWNER/NAME on   # from now on
+```
+
+Repairs open pull requests and use the Claude API, within your spending limits.
+
+To run the worker every hour on Fly.io, set up the agent as above and start a scheduled Machine. It only runs while there is work:
+
+```sh
+fly machine run --app "$APP" --name fireplace-worker --schedule hourly --restart no --detach --vm-memory 512 \
+  --file-secret /secrets/github.pem=GITHUB_APP_PRIVATE_KEY_BASE64 \
+  -e GITHUB_APP_PRIVATE_KEY_PATH=/secrets/github.pem \
+  -e ANTHROPIC_MODEL=claude-haiku-5-5 -e PINECONE_INDEX=fireplace \
+  "registry.fly.io/$APP:v1" -- python -m fireplace.orchestrator.worker --once
 ```
 
 ## Licence

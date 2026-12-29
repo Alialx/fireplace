@@ -1,6 +1,0 @@
-# The agent as a one-off Fly.io Machine. It has no [http_service], so it gets no public address.
-app = "fireplace-agent-alia"
-primary_region = "iad"
-
-[build]
-  dockerfile = "agent.Dockerfile"

@@ -79,3 +79,16 @@ def test_contract_renames_the_field_and_keeps_its_value() -> None:
     assert len(json.loads(json.dumps(contract))) == 1
     adapted = conform({"id": "c1", "full_name": "Sam"}, contract[0]["old"], contract[0]["new"])
     assert adapted == {"id": "c1", "display_name": "Sam"}
+
+
+def test_conform_handles_moved_fields_and_changed_types() -> None:
+    specs = [openapi.load(EXAMPLES / f"demo_api/orders.v{version}.yaml") for version in (1, 2)]
+    rule = simulator.build_contract(*specs)[0]
+    old_order = {"id": 7, "total": 20.0, "customer": {"email": "a@example.com"}}
+    new_order = {
+        "id": "7",
+        "amount": {"value": 20.0, "currency": "sample"},
+        "customer": {"contact_email": "a@example.com"},
+    }
+    assert conform(old_order, rule["old"], rule["new"]) == new_order
+    assert conform(new_order, rule["old"], rule["new"]) == new_order

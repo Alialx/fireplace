@@ -5,8 +5,8 @@ from fireplace_agent.roles import HANDLERS
 from fireplace_agent.runner import run
 
 
-def test_every_role_has_a_handler() -> None:
-    assert set(HANDLERS) == set(Role)
+def test_roles_that_only_parse_have_a_handler() -> None:
+    assert set(HANDLERS) == {Role.CARTOGRAPHER, Role.SENTINEL, Role.SIMULATOR}
 
 
 def test_success_returns_handler_output(monkeypatch: pytest.MonkeyPatch) -> None:

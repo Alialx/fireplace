@@ -11,11 +11,47 @@ from typing import Any
 SAMPLES = {"string": "sample", "integer": 1, "number": 1.0, "boolean": True, "array": []}
 
 
+def _sample(schema: dict[str, Any]) -> Any:
+    if schema.get("type") == "object" or schema.get("properties"):
+        properties = schema.get("properties", {})
+        return {name: _sample(properties.get(name, {})) for name in schema.get("required", [])}
+    return SAMPLES.get(schema.get("type", ""))
+
+
+def _carry(value: Any, kind: str | None, schema: dict[str, Any]) -> Any:
+    """Data in the new shape, keeping the old value where exactly one place fits its type."""
+    if schema.get("type") == kind:
+        return value
+    result = _sample(schema)
+    if isinstance(result, dict):
+        fits = [name for name in result if schema["properties"][name].get("type") == kind]
+        if len(fits) == 1:
+            result[fits[0]] = value
+    return result
+
+
+def _convert(value: Any, old: dict[str, Any], new: dict[str, Any]) -> Any:
+    """The same value as the new type, for example 7 as "7"."""
+    before, after = old.get("type"), new.get("type")
+    if value is None or before is None or after is None or before == after:
+        return value
+    if after == "string":
+        return value if isinstance(value, str) else json.dumps(value)
+    if after in ("integer", "number") and not isinstance(value, (list, dict)):
+        try:
+            return int(value) if after == "integer" else float(value)
+        except ValueError:
+            return SAMPLES[after]
+    return _carry(value, before, new) if after == "object" else value
+
+
 def conform(value: Any, old: dict[str, Any], new: dict[str, Any]) -> Any:
-    """Drop fields the new schema removed and add the required ones it introduced."""
+    """Change data from the old schema to the new one. Data already in the new format is kept."""
     if isinstance(value, list):
         return [conform(item, old.get("items", {}), new.get("items", {})) for item in value]
-    if not isinstance(value, dict) or not new.get("properties"):
+    if not isinstance(value, dict):
+        return _convert(value, old, new)
+    if not new.get("properties"):
         return value
     before, after = old.get("properties", {}), new["properties"]
     removed = [name for name in value if name in before and name not in after]
@@ -26,12 +62,12 @@ def conform(value: Any, old: dict[str, Any], new: dict[str, Any]) -> Any:
         if name not in removed
     }
     for name in added:
-        kind = after[name].get("type")
-        # One field out and one of the same type in looks like a rename, so keep the value.
-        if len(removed) == len(added) == 1 and before[removed[0]].get("type") == kind:
-            result[name] = value[removed[0]]
+        # One field out and one in looks like a rename or a move, so keep the value.
+        if len(removed) == len(added) == 1:
+            old_field = before[removed[0]]
+            result[name] = _carry(value[removed[0]], old_field.get("type"), after[name])
         else:
-            result[name] = {} if kind == "object" else SAMPLES.get(kind)
+            result[name] = _sample(after[name])
     return result
 
 

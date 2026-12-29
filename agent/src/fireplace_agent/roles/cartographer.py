@@ -53,6 +53,7 @@ class _Function:
     def __init__(self, path: str, node: Node, is_test: bool) -> None:
         self.name = _text(node.child_by_field_name("name"))
         self.path = path
+        self.source = _text(node)
         self.node = GraphNode(kind="test" if is_test else "function", key=f"{path}::{self.name}")
         self.requests: list[tuple[str, str, int]] = []
         self.unresolved: list[int] = []
@@ -106,6 +107,11 @@ def _functions(root: Path) -> Iterator[_Function]:
             if node.type == "function_definition":
                 name = _text(node.child_by_field_name("name"))
                 yield _Function(str(relative), node, in_tests and name.startswith("test"))
+
+
+def function_sources(root: Path) -> dict[str, str]:
+    """The source of every function outside the tests, by graph key."""
+    return {f.node.key: f.source for f in _functions(root) if f.node.kind == "function"}
 
 
 def _match(method: str, url: str, operations: dict[str, Any]) -> str | None:

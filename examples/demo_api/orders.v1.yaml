@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info: { title: Example Orders API, version: 1.0.0 }
+paths:
+  /orders/{order_id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - { name: order_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: An order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, total, customer]
+                properties:
+                  id: { type: integer }
+                  total: { type: number }
+                  customer:
+                    type: object
+                    required: [email]
+                    properties:
+                      email: { type: string }

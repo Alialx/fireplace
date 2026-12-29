@@ -98,6 +98,34 @@ Add `--dry-run` to print the patch without opening a pull request.
 
 Repairs use the Claude API, within the spending limits set in `.env`.
 
+### Run the agent on Fly.io
+
+The agent can run on a temporary [Fly.io](https://fly.io) Machine that has no public address and is removed when it finishes. Choose your own app name, set it in `deploy/agent.fly.toml` and use it below. These commands are for Bash. In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first.
+
+```sh
+APP=your-agent-app
+fly apps create "$APP"
+fly deploy . --config deploy/agent.fly.toml --build-only --push --image-label v1
+```
+
+Put `FIREPLACE_DATABASE_URL`, `SPRITES_TOKEN`, `PINECONE_API_KEY`, `ANTHROPIC_API_KEY` and `GITHUB_APP_ID` in a file outside the repository, one `NAME=VALUE` per line. Add `GITHUB_APP_PRIVATE_KEY_BASE64`, which is the App's private key file encoded as Base64 on one line. The database must be reachable from Fly.io. Store them as secrets, then delete the file:
+
+```sh
+fly secrets import --stage --app "$APP" < path/to/agent-secrets
+```
+
+Then run a repair. Leave out everything from `--` to only check the connections, and leave out `--dry-run` to open a pull request:
+
+```sh
+fly machine run --app "$APP" --rm --detach --vm-memory 512 \
+  --file-secret /secrets/github.pem=GITHUB_APP_PRIVATE_KEY_BASE64 \
+  -e GITHUB_APP_PRIVATE_KEY_PATH=/secrets/github.pem \
+  -e ANTHROPIC_MODEL=claude-haiku-5-5 -e PINECONE_INDEX=fireplace \
+  "registry.fly.io/$APP:v1" -- \
+  python -m fireplace.repair OWNER/NAME examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --dry-run
+fly logs --app "$APP"
+```
+
 ## Licence
 
 Fireplace is available under the [MIT License](LICENSE).

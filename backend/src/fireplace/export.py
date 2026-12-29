@@ -54,6 +54,7 @@ def snapshot(
     simulation: "Simulation",
     tried: Sequence["Tried"],
     chosen: "Tried | None",
+    pull_request: str | None = None,
 ) -> dict[str, Any]:
     """Everything the dashboard shows about a run, as JSON values."""
     return {
@@ -65,6 +66,7 @@ def snapshot(
         "model": run.model,
         "cost_usd": round(run.cost_usd, 6),
         "seconds": round(run.seconds),
+        "pull_request": pull_request,
         "graph": {
             "nodes": [
                 {"id": f"{node.kind}:{node.key}", "kind": node.kind, "key": node.key}

@@ -144,7 +144,7 @@ create table jobs (
 
 create index jobs_ready on jobs (run_after) where status = 'queued';
 
--- Hosts such as Supabase can expose the public schema through a web API. With row-level
+-- Some PostgreSQL hosts expose the public schema through a web API. With row-level
 -- security on and no policies, only the tables' owner can read or write rows.
 alter table repositories enable row level security;
 alter table graph_nodes enable row level security;

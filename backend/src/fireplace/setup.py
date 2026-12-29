@@ -8,8 +8,7 @@ from pathlib import Path
 import psycopg
 
 from fireplace.config import Settings
-from fireplace.memory.pinecone_store import create_index
-from fireplace.services import Services
+from fireplace.services import NotConfigured, Services
 
 MIGRATIONS = Path(__file__).parents[2] / "migrations"
 LOCK_ID = 7_304_551
@@ -42,12 +41,10 @@ def main() -> None:
     applied = migrate(settings.database_url.get_secret_value())
     print("database:", ", ".join(applied) if applied else "already up to date")
 
-    if Services(settings).index_exists():
-        print("pinecone: index already exists")
-        return
-    if settings.pinecone_api_key is None:
-        raise SystemExit("creating the index needs PINECONE_API_KEY, this one time")
-    created = create_index(settings.pinecone_api_key.get_secret_value(), settings.pinecone_index)
+    try:
+        created = Services(settings).create_index()
+    except NotConfigured:
+        raise SystemExit("pinecone: add the Pinecone connector, or set PINECONE_API_KEY") from None
     print("pinecone:", "index created" if created else "index already exists")
 
 

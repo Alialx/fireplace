@@ -11,7 +11,7 @@ class ExecResult:
 
 
 class Runtime(Protocol):
-    """An isolated workspace provider. Implementations: Fly.io Sprites and Docker."""
+    """An isolated workspace provider."""
 
     async def create(self, name: str, *, allowed_hosts: Sequence[str]) -> None:
         """Create a workspace whose outbound traffic is limited to `allowed_hosts`."""

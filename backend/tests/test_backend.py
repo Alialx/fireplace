@@ -17,10 +17,11 @@ def test_health() -> None:
 
 
 def test_example_environment_is_valid(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("FIREPLACE_GITHUB", "PINECONE_INDEX", "SPRITES_TOKEN"):
+    for name in ("FIREPLACE_GITHUB", "GITHUB_APP_ID", "PINECONE_INDEX", "SPRITES_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     settings = Settings(_env_file=ROOT / ".env.example")
-    assert (settings.github, settings.pinecone_index) == ("app", "fireplace")
+    assert (settings.github_route, settings.pinecone_index) == ("connector", "fireplace")
+    assert Settings(_env_file=None, GITHUB_APP_ID="1").github_route == "app"
     assert settings.sprites_token is None
 
 

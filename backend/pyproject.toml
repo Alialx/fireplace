@@ -9,15 +9,13 @@ dependencies = [
   "fastapi",
   "fireplace-agent",
   "httpx",
+  "httpx2",
   "pinecone",
-  "psycopg[binary,pool]",
+  "psycopg[binary]",
   "pydantic-settings",
   "pyjwt[crypto]",
   "uvicorn",
 ]
-
-[project.optional-dependencies]
-sentry = ["sentry-sdk"]
 
 [tool.uv.sources]
 fireplace-agent = { workspace = true }

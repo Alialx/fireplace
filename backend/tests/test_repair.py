@@ -15,11 +15,21 @@ from fireplace.export import Run, snapshot
 from fireplace.memory import MemoryHit, MemoryRecord
 from fireplace.memory.code import related, to_records
 from fireplace.orchestrator.model import BudgetExceeded, Model, cost
-from fireplace.orchestrator.repairer import ToolError, absolute
+from fireplace.orchestrator.repairer import ToolError, absolute, use_tool
 from fireplace.orchestrator.researcher import Strategy
 from fireplace.orchestrator.simulate import passing_linters
 from fireplace.orchestrator.verifier import review, verify
-from fireplace.repair import Simulation, Tried, _plain, select
+from fireplace.repair import (
+    Simulation,
+    Tried,
+    _brief,
+    _plain,
+    _why,
+    changed_lines,
+    find_tests,
+    pull_request_body,
+    select,
+)
 from fireplace.runtime import ExecResult
 from fireplace.runtime.sprites import SpritesError
 from fireplace_agent.contracts import (
@@ -65,7 +75,7 @@ def test_an_empty_patch_is_rejected() -> None:
 
 
 def tried(name: str, patch: str, exit_code: int, works_with_old: bool = False) -> Tried:
-    check = CheckResult(name="Tests", command="pytest", exit_code=exit_code)
+    check = CheckResult(name="Tests", command="pytest", exit_code=exit_code, tests=4)
     return Tried(
         RepairCandidate(candidate_id=name, strategy=name, patch=patch, explanation=""),
         CandidateVerdict(candidate_id=name, checks=[check]),
@@ -116,6 +126,43 @@ def test_agents_cannot_leave_the_repository(path: str) -> None:
         absolute(path)
 
 
+class FakeFiles:
+    """A workspace that only holds files."""
+
+    def __init__(self, **files: str) -> None:
+        self.files = files
+
+    async def write_file(self, name: str, path: str, data: bytes) -> None:
+        self.files[path.rsplit("/", 1)[-1]] = data.decode()
+
+    async def exec(self, name: str, argv: Sequence[str], **_: Any) -> ExecResult:
+        content = self.files.get(argv[-1].rsplit("/", 1)[-1])
+        return ExecResult(int(content is None), content or "", "")
+
+
+def test_a_repair_keeps_the_line_endings_of_each_file() -> None:
+    runtime = FakeFiles(windows="a\r\nb\r\nc\r\n", unix="a\nb\n", mixed="a\r\nb\nc\n")
+
+    def use(tool: str, path: str, **values: str) -> str:
+        workspace: Any = runtime
+        return asyncio.run(use_tool(workspace, "w", tool, {"path": path, **values}))
+
+    assert use("read_file", "windows") == "a\nb\nc\n"
+    use("replace_text", "windows", old_text="a\nb\n", new_text="a\nB\n")
+    assert runtime.files["windows"] == "a\r\nB\r\nc\r\n"
+    use("write_file", "windows", content="x\ny\n")
+    assert runtime.files["windows"] == "x\r\ny\r\n"
+    use("write_file", "unix", content="x\n")
+    use("write_file", "new", content="x\n")
+    assert runtime.files["unix"] == runtime.files["new"] == "x\n"
+    use("replace_text", "mixed", old_text="b", new_text="B")
+    assert runtime.files["mixed"] == "a\r\nB\nc\n"
+    with pytest.raises(ToolError):
+        use("replace_text", "missing", old_text="a", new_text="b")
+    with pytest.raises(ToolError):
+        use("write_file", "../outside", content="x")
+
+
 def test_spending_limit_stops_a_request_before_it_is_sent() -> None:
     model = Model(None, "claude-haiku-5-5", 0.001, lambda *_: None)  # type: ignore[arg-type]
     with pytest.raises(BudgetExceeded):
@@ -136,6 +183,63 @@ def test_cost_counts_cached_tokens() -> None:
 
 def test_model_text_cannot_mention_people_in_a_pull_request() -> None:
     assert "@someone" not in _plain("thanks @someone")
+
+
+def test_a_pull_request_only_describes_the_code() -> None:
+    # What the agent wrote in a real pull request.
+    text = (
+        "The repair is in place and `run_tests` passes in both runs (4 tests each, exit code 0). "
+        "`greeting` now gets the name through a helper. It still returns `Hello, {name}!`. "
+        "Nothing else changed. I kept a duplicate test because you asked for it."
+    )
+    assert _brief(text) == "`greeting` now gets the name through a helper."
+    assert _brief("I added a `_name` helper. It is used once.") == "Added a `_name` helper."
+    assert _brief("I did what you asked.") == ""
+
+
+def test_a_pull_request_is_brief() -> None:
+    change = ApiChange(
+        provider="demo", operation="GET /a", rule_id="x", breaking=True, description="removed `b`"
+    )
+    nodes = [GraphNode(kind="function", key=f"a.py::{name}") for name in ("sure", "unsure")]
+    affected = [(change, nodes[0], 0.8), (change, nodes[1], 0.3)]
+    graph = RepositoryMap(nodes=[], edges=[])
+    found = Detection(uuid4(), uuid4(), [change], affected, [], graph)
+    chosen, other = tried("Adapter", "+1", 0, True), tried("Model", "+1\n-2\n+3", 0, True)
+    places = ["tests/test_a.py"]
+    assert pull_request_body(found, ["a.py::sure"], [chosen, other], chosen, places) == (
+        "**API change**\n\n- `GET /a`: removed `b`\n\n"
+        "**Affected code**\n\n- `a.py::sure`\n- `a.py::unsure` (uncertain)\n\n"
+        "**Fix:** Adapter.\n\n"
+        "**Why this fix:** Chosen from 2 fixes. It works with both the old and the new API, "
+        "and changes 1 line, 2 fewer than the next smallest fix that does.\n\n"
+        "**Passed:** 4 tests in `tests/test_a.py`, also with responses in the new API format.\n\n"
+        "Opened by Fireplace. Please review before merging."
+    )
+
+
+def test_the_reason_for_a_choice_is_the_one_that_decided_it() -> None:
+    both, large = tried("a", "+1\n+2", 0, True), tried("b", "+1\n+2\n+3", 0, True)
+    new_only, failed = tried("c", "+1", 0), tried("d", "+1", 1)
+    assert "1 fewer than" in _why([both, large], both)
+    assert "as few as" in _why([both, both, tried("e", "+1\n+2", 0, True)], both)
+    alone = _why([both, new_only], both)
+    assert "others that passed only work with the new one" in alone and "fewer" not in alone
+    assert _why([both, failed], both).startswith("It is the only one of 2 fixes that passed.")
+    assert "the API has to change first" in _why([new_only], new_only)
+
+
+def test_changed_lines_leave_out_the_headers_of_a_patch() -> None:
+    assert changed_lines("--- a/x.py\n+++ b/x.py\n@@ -1 +1 @@\n-old\n+new\n same\n") == 2
+
+
+def test_tests_are_found_where_pytest_looks(tmp_path: Path) -> None:
+    for folder in ("tests", ".venv"):
+        (tmp_path / folder).mkdir()
+    for name in ("tests/test_a.py", ".venv/test_x.py", "tests/conftest.py", "b_test.py", "app.py"):
+        (tmp_path / name).write_text("")
+    found = find_tests(tmp_path, {"tests/test_new.py": "", "app.py": ""})
+    assert found == ["b_test.py", "tests/test_a.py", "tests/test_new.py"]
 
 
 class FakeRuntime:

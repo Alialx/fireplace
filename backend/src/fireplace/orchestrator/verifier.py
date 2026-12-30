@@ -92,7 +92,14 @@ async def verify(
         if result.exit_code == 0 and passed_count(result) < minimum:
             problems.append(f"{title}: fewer tests ran than before the change")
         command = "pytest with new API responses" if new_contract else "pytest"
-        checks.append(CheckResult(name=title, command=command, exit_code=result.exit_code))
+        checks.append(
+            CheckResult(
+                name=title,
+                command=command,
+                exit_code=result.exit_code,
+                tests=passed_count(result),
+            )
+        )
 
     works_with_old = False
     if not problems:

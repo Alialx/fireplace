@@ -8,12 +8,14 @@ import argparse
 import asyncio
 import io
 import json
+import re
 import tarfile
 import tempfile
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
@@ -21,11 +23,10 @@ from uuid import UUID
 import anthropic
 import httpx
 import psycopg
-from anthropic.types import Usage
 from psycopg.types.json import Jsonb
 
 from fireplace.config import Settings
-from fireplace.detect import Detection, detect, fingerprint
+from fireplace.detect import Detection, detect, fingerprint, open_model
 from fireplace.export import Run, snapshot
 from fireplace.github.app import Repository
 from fireplace.github.connector import NotAllowed
@@ -33,9 +34,17 @@ from fireplace.graph import store
 from fireplace.memory import MemoryRecord
 from fireplace.memory.code import related as find_related
 from fireplace.orchestrator import repairer, researcher
-from fireplace.orchestrator.model import BudgetExceeded, Model
+from fireplace.orchestrator.linker import find_links, not_repairable
+from fireplace.orchestrator.model import BudgetExceeded
 from fireplace.orchestrator.researcher import Strategy
-from fireplace.orchestrator.simulate import Outcome, judge, passing_linters, prepare, run_tests
+from fireplace.orchestrator.simulate import (
+    LINTERS,
+    Outcome,
+    judge,
+    passing_linters,
+    prepare,
+    run_tests,
+)
 from fireplace.orchestrator.verifier import Files, verify
 from fireplace.runtime import Runtime
 from fireplace.runtime.archive import pack
@@ -43,6 +52,7 @@ from fireplace.runtime.sprites import SpritesError, SpritesRuntime
 from fireplace.services import NotConfigured, Services, require
 from fireplace_agent.contracts import CandidateVerdict, RepairCandidate
 from fireplace_agent.roles.cartographer import function_sources
+from fireplace_agent.source import source_files
 
 LESSONS = "lessons"
 Attempt = Callable[[Runtime, str, Strategy, str, Collection[str]], Awaitable[RepairCandidate]]
@@ -170,13 +180,22 @@ async def try_strategies(
     return simulation, tried
 
 
+def changed_lines(patch: str) -> int:
+    lines = patch.splitlines()
+    return sum(x.startswith(("+", "-")) and not x.startswith(("+++ ", "--- ")) for x in lines)
+
+
 def select(tried: Sequence[Tried]) -> Tried | None:
     """The passing patch that is safest to merge: one that also works with the old API format if
-    there is any, then the smallest. The order of strategies settles a tie."""
+    there is any, then the one that changes the fewest lines, then the shortest."""
     passing = [item for item in tried if item.verdict.passed]
     return min(
         passing,
-        key=lambda item: (not item.works_with_old, len(item.candidate.patch)),
+        key=lambda item: (
+            not item.works_with_old,
+            changed_lines(item.candidate.patch),
+            len(item.candidate.patch),
+        ),
         default=None,
     )
 
@@ -191,35 +210,91 @@ def _plain(text: str) -> str:
     return " ".join(text.replace("@", "@\u200b").replace("|", "\\|").split())
 
 
+# The pull request has its own lines for these, or a reviewer has no use for them.
+_NOT_ABOUT_CODE = re.compile(
+    r"\b(I|we|you|your|tests?|linters?|run_tests|strategy|unchanged|repair is)\b"
+)
+
+
+def _brief(explanation: str) -> str:
+    """The first sentence that says what the code does now, or nothing if there is none."""
+    for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z`])", " ".join(explanation.split())):
+        sentence = re.sub(r"^I (\w)", lambda found: found[1].upper(), sentence)
+        if not _NOT_ABOUT_CODE.search(sentence):
+            return _plain(sentence)
+    return ""
+
+
+def find_tests(root: Path, changed: Files) -> list[str]:
+    """Where the tests are, including any that the repair added."""
+    found = {path for path, _ in source_files(root)} | set(changed)
+    return sorted(path for path in found if re.search(r"(^|/)(test_[^/]*|[^/]*_test)\.py$", path))
+
+
+def _passed(chosen: Tried, tests: Sequence[str]) -> str:
+    """How many tests passed and where they are, then the other checks."""
+    count = next((check.tests for check in chosen.verdict.checks if check.name == "Tests"), 0)
+    places = list(tests)
+    if len(places) > 3:
+        places = sorted({f"{path.rpartition('/')[0] or '.'}/" for path in places})
+    text = f"{count} {'test' if count == 1 else 'tests'}"
+    if places:
+        text += f" in {', '.join(f'`{place}`' for place in places[:3])}"
+        text += " and other folders" if len(places) > 3 else ""
+    text += ", also with responses in the new API format."
+    if others := [check.name for check in chosen.verdict.checks if check.name in LINTERS]:
+        text += f" {' and '.join(others)} found no problems."
+    return text
+
+
+def _why(tried: Sequence[Tried], chosen: Tried) -> str:
+    """Why `select` chose this repair, in its own order of importance."""
+    others = [item for item in tried if item is not chosen]
+    passing = [item for item in others if item.verdict.passed]
+    rivals = [item for item in passing if item.works_with_old == chosen.works_with_old]
+    lines = changed_lines(chosen.candidate.patch)
+    if chosen.works_with_old:
+        text = "It works with both the old and the new API"
+        if passing and not rivals:
+            text += ", and the others that passed only work with the new one"
+    else:
+        text = "It only works with the new API, so the API has to change first"
+    if rivals:
+        fewer = min(changed_lines(item.candidate.patch) for item in rivals) - lines
+        size = f"{lines} {'line' if lines == 1 else 'lines'}"
+        size += f", {fewer} fewer than the next smallest" if fewer else ", as few as any other"
+        if chosen.works_with_old:
+            text += f", and changes {size} fix that does"
+        else:
+            text += f". It changes {size} fix that passed"
+    if others and not passing:
+        text = f"It is the only one of {len(tried)} fixes that passed. {text}"
+    elif others:
+        text = f"Chosen from {len(tried)} fixes. {text}"
+    return f"{text}."
+
+
 def pull_request_body(
-    found: Detection, related: Sequence[str], tried: Sequence[Tried], chosen: Tried
+    found: Detection,
+    related: Sequence[str],
+    tried: Sequence[Tried],
+    chosen: Tried,
+    tests: Sequence[str],
 ) -> str:
-    lines = ["## API change", ""]
+    lines = ["**API change**", ""]
     lines += [f"- `{c.operation}`: {c.description}" for c in found.changes]
-    lines += ["", "## Affected code", ""]
+    lines += ["", "**Affected code**", ""]
     surest: dict[str, float] = {}  # several changes can affect the same function
     for _, node, sure in found.affected:
         surest[node.key] = max(sure, surest.get(node.key, 0))
-    lines += [f"- `{key}` ({sure:.0%} confidence)" for key, sure in surest.items()]
-    lines += [f"- `{key}` (found by code search, its URL is built at run time)" for key in related]
-    lines += ["", "## Repair", "", f"**{_plain(chosen.candidate.strategy)}**", ""]
-    lines += [_plain(chosen.candidate.explanation), "", "## When to merge", ""]
-    if chosen.works_with_old:
-        lines.append("Any time: the tests pass with both the old and the new API format.")
-    else:
-        lines.append("**Only after the provider has switched.** It fails with the old API format.")
-    lines += ["", "## Verification", "", "Run in a clean workspace, separate from the repair:", ""]
-    lines += [f"- {check.name}: passed" for check in chosen.verdict.checks]
-    lines += ["", "## Strategies tried", "", "| Strategy | Result | Old API format |"]
-    lines.append("| --- | --- | --- |")
-    for item in tried:
-        result = "passed" if item.verdict.passed else "failed"
-        if item is chosen:
-            result = "**selected**"
-        old = "works" if item.works_with_old else "does not work"
-        old = old if item.verdict.passed else "-"
-        lines.append(f"| {_plain(item.candidate.strategy)} | {result} | {old} |")
-    lines += ["", "Opened by Fireplace. It never merges, so please review before you do."]
+    lines += [f"- `{key}`{'' if sure >= 0.5 else ' (uncertain)'}" for key, sure in surest.items()]
+    lines += [f"- `{key}` (found by code search)" for key in related if key not in surest]
+    # The strategy is only what was planned, and the code may do something else.
+    fix = _brief(chosen.candidate.explanation) or _plain(chosen.candidate.strategy)
+    lines += ["", f"**Fix:** {fix.rstrip('.')}."]
+    lines += ["", f"**Why this fix:** {_why(tried, chosen)}"]
+    lines += ["", f"**Passed:** {_passed(chosen, tests)}"]
+    lines += ["", "Opened by Fireplace. Please review before merging."]
     return "\n".join(lines)
 
 
@@ -319,6 +394,8 @@ async def repair(
                 archive.extractall(root, filter="data")
             name = f"local/{Path(target).resolve().name}"
             branch, commit = "", fingerprint(root)
+        investigation: UUID | None = None
+        model = open_model(connection, settings, claude, lambda: investigation)
         with connection.transaction():
             found = detect(
                 connection,
@@ -331,6 +408,7 @@ async def repair(
                 new_path=new,
                 provider=provider,
                 versions=versions,
+                linker=partial(find_links, model),
             )
         investigation = found.investigation_id
         if investigation is None:
@@ -374,28 +452,9 @@ async def repair(
         if report_only:
             print("reported  repairs are not allowed for this repository yet")
             return Report("reported", affected)
-
-        row = connection.execute("select coalesce(sum(cost_usd), 0) from model_usage").fetchone()
-        remaining = settings.total_budget_usd - float(row[0] if row else 0)
-
-        def record(purpose: str, name: str, usage: Usage, amount: float) -> None:
-            tokens_in = (
-                usage.input_tokens
-                + (usage.cache_creation_input_tokens or 0)
-                + (usage.cache_read_input_tokens or 0)
-            )
-            connection.execute(
-                "insert into model_usage (investigation_id, purpose, model, input_tokens,"
-                " output_tokens, cost_usd) values (%s, %s, %s, %s, %s, %s)",
-                [investigation, purpose, name, tokens_in, usage.output_tokens, amount],
-            )
-
-        model = Model(
-            claude,
-            settings.anthropic_model,
-            min(settings.run_budget_usd, remaining),
-            record,
-        )
+        if others := not_repairable(affected):
+            print(f"reported  repairs only work for Python so far, not {', '.join(others)}")
+            return Report("reported", affected)
 
         async def with_model(
             runtime: Runtime,
@@ -461,7 +520,9 @@ async def repair(
                 base=branch,
                 commit=repository.commit(commit, chosen.files, title),
                 title=title,
-                body=pull_request_body(found, related, tried, chosen),
+                body=pull_request_body(
+                    found, related, tried, chosen, find_tests(root, chosen.files)
+                ),
             )
             url = str(pull["html_url"])
             print(f"opened    {url}")

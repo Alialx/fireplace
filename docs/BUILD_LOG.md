@@ -63,6 +63,7 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - **Monitor:** `fireplace.monitor` registers a specification's address. A check downloads it, compares it with the last version, and queues a job if there is a breaking change. The new version and the job are saved together, so a crash can't lose a change.
 - **Safe downloads:** only `https` addresses on the public internet are allowed. The checked address is the one connected to, redirects are checked again, and size and time are limited.
 - **Worker:** runs one job at a time. It renews the job's lease from a separate thread, retries failures up to three times, and returns the job to the queue if it is stopped.
+- **Leftover workspaces:** a killed worker can't delete its Sprites. Each round, the worker first deletes workspaces older than an hour. Names must match exactly, because its token also reaches the gateway Sprite.
 - **Permission first:** a change is only reported until someone approves it with `monitor repair`, or turns on `auto-repair` for the repository.
 - **One pull request for each change:** before a repair, the worker looks for a pull request already opened for the same two versions, even if the branch has moved since.
 - **Fixes on the way:** a specification that mixed `200` and `default` as keys could not be saved. Mapping one API closed the graph edges of the repository's other APIs. A repair that stopped because the branch moved is now an error, so it is retried.
@@ -171,7 +172,6 @@ Removed code and settings that nothing used:
 ## To do
 
 - [ ] Schedule the worker there every hour, and check that the Sprite stays awake until it finishes.
-- [ ] Delete workspaces left behind by a worker that was killed.
 - [ ] Add read endpoints to the API, which only has `/health`, and load only the part of a graph being viewed.
 - [ ] Sign in with GitHub, directly or through WorkOS. The same GitHub App can sign users in and be installed on their repositories, but those are two steps.
 - [ ] Check that an installation belongs to the signed-in user, because its ID can be faked. Record who may see which repository.

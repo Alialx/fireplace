@@ -126,7 +126,7 @@ uv run python -m fireplace.orchestrator.worker --once
 uv run python -m fireplace.monitor list
 ```
 
-The worker checks what is due, then runs the queued jobs. Without `--once` it keeps running. A breaking change is only reported, until you ask for repairs:
+The worker deletes workspaces that a stopped run left behind, checks what is due, then runs the queued jobs. Without `--once` it keeps running. A breaking change is only reported, until you ask for repairs:
 
 ```sh
 uv run python -m fireplace.monitor repair OWNER/NAME           # this time

@@ -8,6 +8,7 @@ import json
 import time
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, Self
 
 import httpx
@@ -149,6 +150,15 @@ class SpritesRuntime:
     async def names(self) -> list[str]:
         response = await self._request("GET", "")
         return [sprite["name"] for sprite in response.json()["sprites"]]
+
+    async def created(self, prefix: str) -> dict[str, datetime]:
+        """When each Sprite whose name starts with `prefix` was created."""
+        params = {"prefix": prefix, "max_results": 500}
+        response = await self._request("GET", "", params=params)
+        return {
+            sprite["name"]: datetime.fromisoformat(sprite["created_at"])
+            for sprite in response.json()["sprites"]
+        }
 
     async def fork(self, name: str, checkpoint_id: str, new_name: str) -> None:
         await self._events(f"/{name}/fork", {"id": checkpoint_id, "new_sprite_name": new_name})

@@ -29,6 +29,7 @@ from fireplace.detect import Detection, detect, fingerprint
 from fireplace.export import Run, snapshot
 from fireplace.github.app import Repository
 from fireplace.github.connector import NotAllowed
+from fireplace.graph import store
 from fireplace.memory import MemoryRecord
 from fireplace.memory.code import related as find_related
 from fireplace.orchestrator import repairer, researcher
@@ -427,17 +428,17 @@ async def repair(
             await memory.upsert(LESSONS, records)
             print(f"learned   {len(records)} lessons (Pinecone)")
 
+        run = Run(
+            Path(target).resolve().name if local else target,
+            provider,
+            commit,
+            model.name,
+            model.spent,
+            time.monotonic() - started,
+        )
+        sources = function_sources(root)
+        data = snapshot(run, found, related, sources, lessons, simulation, tried, chosen)
         if export:
-            run = Run(
-                Path(target).resolve().name if local else target,
-                provider,
-                commit,
-                model.name,
-                model.spent,
-                time.monotonic() - started,
-            )
-            sources = function_sources(root)
-            data = snapshot(run, found, related, sources, lessons, simulation, tried, chosen)
             write_json(export, data)
             print(f"exported  {export}, which includes source code")
 
@@ -464,9 +465,11 @@ async def repair(
             )
             url = str(pull["html_url"])
             print(f"opened    {url}")
+            data["pull_request"] = url
             if export:
-                write_json(export, data | {"pull_request": url})
+                write_json(export, data)
         with connection.transaction():
+            store.save_run(connection, found.repository_id, data)
             save_candidates(connection, investigation, tried, chosen)
             connection.execute(
                 "update investigations set status = %s, branch_name = %s,"

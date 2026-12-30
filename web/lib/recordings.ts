@@ -2,7 +2,8 @@ import bookshopApis from "@/data/fireplace-example.apis.json";
 import bookshop from "@/data/fireplace-example.json";
 import orders from "@/data/orders_consumer.json";
 
-type Run = typeof bookshop | typeof orders;
+/** A run, as the backend exports it. */
+export type Run = typeof bookshop | typeof orders;
 type Graph = { nodes: { id: string; kind: string; key: string }[]; edges: Edge[] };
 
 /** A run on a GitHub repository is named OWNER/NAME. The others used a folder of our examples. */
@@ -297,9 +298,22 @@ function toRepairs(run: Run): RepairRun {
     repairs,
     failedTests: failedTests(run),
     lessons: run.lessons.length,
-    pullRequest: "pull_request" in run ? run.pull_request : undefined,
+    pullRequest: ("pull_request" in run && run.pull_request) || undefined,
   };
 }
 
-export const REPOSITORY_MAPS = [toRepository(bookshop, bookshopApis), toRepository(orders)];
-export const REPAIR_RUNS = [toRepairs(bookshop), toRepairs(orders)];
+export const recordedRun: Run = bookshop;
+
+/** The maps to show. `run` is the newest run of the bookshop. Its other APIs keep their recorded maps. */
+export function repositoryMaps(run: Run): Repository[] {
+  const recorded: Record<string, Graph & { title: string }> = bookshopApis;
+  const title = recorded[run.provider]?.title ?? run.provider;
+  const changed = run === recordedRun ? recorded[run.provider] : { title, ...run.graph };
+  // The API that changed comes first.
+  return [toRepository(run, { [run.provider]: changed, ...others(recorded, run.provider) }), toRepository(orders)];
+}
+
+const others = <T,>(all: Record<string, T>, name: string) =>
+  Object.fromEntries(Object.entries(all).filter(([each]) => each !== name));
+
+export const repairRuns = (run: Run): RepairRun[] => [toRepairs(run), toRepairs(orders)];

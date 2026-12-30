@@ -35,6 +35,8 @@ docs/       Project brief and build log
 
 ## Try it yourself
 
+The public dashboard is a demo. It shows recorded repair runs, has no sign-in, and can't connect to your repositories. To use Fireplace on your own code, clone this repository and set it up in your own Fly.io account, as described below. Your credentials, data and costs then stay in your own accounts.
+
 Fireplace runs in one Sprite, together with its database. There is nothing to install except [flyctl](https://fly.io/docs/flyctl/install/), and your Claude, Pinecone and GitHub credentials stay in your Fly.io dashboard.
 
 1. **Add three connectors.** In the Fly.io dashboard, open your organization's **Connectors**. Add Anthropic and Pinecone with an API key, and GitHub by signing in. Set the name prefix of all three to `fireplace-gateway-`. Don't use `fireplace-`, because the Sprites that run repository code would match it.
@@ -95,6 +97,8 @@ cd web
 pnpm install
 pnpm dev
 ```
+
+The dashboard shows recorded runs. To show live data for the bookshop example, list it in `FIREPLACE_PUBLIC_REPOSITORIES` in `.env`, and start the dashboard with `FIREPLACE_API_URL=http://127.0.0.1:8000`. The API has no login, so anyone who can reach it can read the code of the repositories listed there.
 
 Outside a Sprite there are no connectors. To run repairs from your own computer, copy `.env.example` to `.env` and set a Sprites token, the URL of a PostgreSQL database, and your own keys. Then create the tables and check each connection with `uv run python -m fireplace.setup` and `uv run python -m fireplace.check`.
 

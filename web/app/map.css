@@ -130,3 +130,8 @@
 @media (min-width: 68.01rem) { .small-only { display: none; } } /* The workflow offers the same choice. */
 /* On small screens: the summary, then the map, then the rest. */
 @media (max-width: 68rem) { .split { grid-template-columns: minmax(0, 1fr); } .notes { display: contents; } .summary { order: -1; } }
+.watching { margin-top: 1.5rem; padding: 1rem 1.25rem; border: 2px solid #d9d0fb; border-radius: 1rem; background: #fff; font-size: .95rem; line-height: 1.5; }
+.watching h2 { margin: 0; font-size: 1.2rem; }
+.watching h3 { margin: .8rem 0 .2rem; font-size: 1rem; }
+.watching p { margin: .4rem 0; }
+.watching ul { margin: 0; padding-left: 1.3rem; overflow-wrap: anywhere; }

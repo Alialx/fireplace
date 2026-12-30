@@ -23,8 +23,14 @@ class Settings(BaseSettings):
     total_budget_usd: float = Field(1.00, alias="FIREPLACE_TOTAL_BUDGET_USD")
     github: Literal["app", "connector"] | None = Field(None, alias="FIREPLACE_GITHUB")
     github_repositories: str = Field("", alias="FIREPLACE_GITHUB_REPOSITORIES")
+    public_names: str = Field("", alias="FIREPLACE_PUBLIC_REPOSITORIES")
     github_app_id: str | None = Field(None, alias="GITHUB_APP_ID")
     github_app_private_key_path: Path | None = Field(None, alias="GITHUB_APP_PRIVATE_KEY_PATH")
+
+    @property
+    def public_repositories(self) -> set[str]:
+        """Repositories whose code and runs anyone may see in the dashboard. None by default."""
+        return {name.strip() for name in self.public_names.split(",") if name.strip()}
 
     @property
     def github_route(self) -> Literal["app", "connector"]:

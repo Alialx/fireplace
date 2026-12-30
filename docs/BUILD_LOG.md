@@ -148,6 +148,33 @@ Removed code and settings that nothing used:
 - **Live pages:** with `FIREPLACE_API_URL` set, the dashboard reads the API at most once a minute, and keeps the last page that worked if the API is down. Without it, or before the first saved run, it shows the recordings. Only the API that changed is live: the bookshop's other maps stay recorded.
 - **CI:** GitHub Actions checks every pull request with Ruff, mypy, all tests that need no paid service, including the database ones, and a build of the dashboard.
 
+## 14. Detection in eight languages
+
+Several ways to find the affected functions were compared on small projects in Python, TypeScript, JavaScript, Go, Java, C#, Ruby and PHP. Sets A and B were written separately, by a Claude agent that did not see the detectors. A case is right when exactly the expected functions are found.
+
+| Approach | Set A, 40 cases | Set B, 32 cases |
+| --- | --- | --- |
+| Python-only parser, as before | 0 | 0 |
+| Text search | 14 | 5 |
+| Rules for all languages | 20 | 11 |
+| Model alone | 32 | not run |
+| **Parser for structure, model for meaning** | **37** | **24** |
+
+- **These are first scores.** Later fixes, made after seeing the mistakes, bring the chosen approach to 39 of 40 and 29 of 32. Expect new code to be closer to the first scores.
+- **One set of rules:** the parsers name the same things alike, so a new language needs its file endings, its parser and a test project.
+- **The model** is Claude Haiku 5.5. It cost about $0.001 to $0.002 for each of these projects.
+- **JavaScript was considered** and not needed. The same parsers gave the same result from Node.js in 71 of 72 files, and the last one differed by parser version. The TypeScript compiler found the same calls as matching by name.
+- **Only Python was repaired** at this point. Section 16 adds TypeScript and JavaScript.
+
+## 15. Repairs in TypeScript and JavaScript
+
+- **One repair process:** what differs between languages is in `orchestrator/toolchains.py`: how to install and test, which files a repair may change, and what counts as a deleted, skipped or weakened test. Everything else is shared.
+- **Simulation:** tests fake responses in many ways, such as a stubbed `fetch`, a mocked axios or a client passed in. Instead of replacing each, Fireplace copies the code and wraps the requests it makes, so the response arrives in the new format whichever way it was faked. Line numbers stay the same and the repository itself is not changed.
+- **Checked against** `fetch`, axios, ky and an own client class, faked with Vitest, Jest, MSW and axios-mock-adapter, in 33 tests. A test also checks that this simulator and the Python one change data alike.
+- **Installing** never runs the packages' install scripts, and a workspace can only reach the npm registry.
+- **Shared clients:** the first real repair failed, because every fix changed the file that makes the request, and only files that read a changed field were allowed. A repair may now also change the files that make the changed request, and files with only types that the affected code imports. This applies to Python too.
+- **Fairer lessons:** a patch rejected by a review rule is no longer saved as a failed strategy, because the rule says nothing about the strategy.
+
 ## Checked against real services
 
 - A removed response field was traced to the function that reads it and to that function's caller. Two unaffected functions were left out.
@@ -164,10 +191,20 @@ Removed code and settings that nothing used:
 - On Fly.io, the worker repaired the demo repository after approval and opened a pull request, with Claude, Pinecone and GitHub all reached through connectors. It took about a minute and cost about $0.002.
 - A repair started by a Fly.io automation ran for 81 seconds with nobody connected. The Sprite stayed awake until it finished.
 - A repair was killed while it worked and left two Sprites behind. The cleanup kept them while they were new, deleted both when told two hours had passed, and left the gateway Sprite alone.
+- With the new detection, a full local repair of the orders example linked all four affected functions directly, including the one whose URL is built at run time, which used to need the code search. Both strategies passed every check and also work with the old API. It took 131 seconds and cost $0.0067, of which detection was $0.0005. No Sprite was left behind.
+- That run used a folder checked out on Windows, and its patch showed every line as changed, because the agent replaced CRLF with LF. Files now keep their own line endings. In a second run, the selected patch added 25 lines and removed 3, and both strategies passed again.
+- With the new detection, a repair of the demo repository opened a pull request and saved its run in the database. Both strategies passed, and it took 95 seconds and cost $0.003. It was started from a computer, with the GitHub App.
+- TypeScript and Go were checked with the real specification comparison and model, but without the database.
+- The TypeScript orders example was repaired: both strategies passed the tests, the new API format and the type checker, for $0.0052. A JavaScript project with axios, Jest and pnpm was too, for $0.0047. The Python example still passed afterwards. None of these runs opened a pull request.
 
 ## Known limits
 
-- Detection reads Python only. Simulation needs `uv`, `pytest`, and `httpx` or `requests`.
+- Only Python, TypeScript and JavaScript can be repaired. Python needs `uv`, `pytest`, and `httpx` or `requests`. The others need a lock file of `npm` or `pnpm`, Vitest or Jest, and a single package. Yarn, Bun and workspaces are only reported.
+- Packages that need an install script, or a download from somewhere other than the npm registry, may not work in a workspace.
+- In TypeScript and JavaScript, a request is recognised by the name of the call, such as `fetch` or `get`. A client with other names, such as one generated from the specification, is not simulated unless its own code in the repository makes the request.
+- Detection can miss code or report too much. A known miss is a required field of a typed model: when it goes, loading the model fails, even for callers that never read the field.
+- Calls are matched by name, helped by declared types. Two methods with the same name can be confused.
+- The model reads up to three batches of 60,000 characters. In a larger repository, Fireplace says how many files were left out.
 - Only changes to JSON response bodies are simulated.
 - When one field is removed and another of the same type is added, the simulation assumes a rename and carries the value over. Reviewers should confirm that this is true.
 - The public dashboard is a demo that shows only the recordings. It has no sign-in and is not connected to the API. To use Fireplace on their own code, people set it up in their own Fly.io account.

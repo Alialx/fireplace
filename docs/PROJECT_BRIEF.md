@@ -76,11 +76,11 @@ One installation manages many repositories. Each has its own graph, API registra
 
 The Orchestrator calls each role directly and gets typed results back. The contracts are Pydantic models in [`contracts.py`](../agent/src/fireplace_agent/contracts.py).
 
-Cartographer, Sentinel and Simulator only parse text, so they run beside the Orchestrator. Researcher and Repair call a model from the Orchestrator, which keeps the key out of workspaces, and carry out their file edits and test runs in a workspace. Repository code only ever executes in a workspace.
+Cartographer, Sentinel and Simulator only read text, so they run beside the Orchestrator, which also asks a model what the code does with the API. Researcher and Repair call a model from the Orchestrator too, which keeps the key out of workspaces. Repair edits files and runs tests in a workspace. Repository code only ever executes in a workspace.
 
 ### Cartographer
 
-Builds and updates the graph. Tree-sitter parses the source, and language-specific rules match SDK and HTTP calls to operations in the registered specifications. Package manifests and lockfiles supply SDK versions. A model is consulted only for calls the rules can't resolve, such as URLs assembled at runtime, and those edges carry a lower confidence. After a push, only changed files and their dependents are analysed again.
+Builds and updates the graph. Tree-sitter parses the source of eight languages with one shared set of rules, and finds the functions and their calls. When an API change breaks something, a model reads the files that mention the API and says which operations each function requests and which fields it reads. Edges it reports carry a lower confidence, and are dropped if the function, operation or field is not in the code and the specification. Fixed rules do this part when no model is available. Package manifests and lockfiles will supply SDK versions. After a push, only changed files and their dependents are analysed again.
 
 ### Sentinel
 
@@ -90,7 +90,7 @@ Sentinel sees only what a specification declares. Changes in behaviour that leav
 
 ### Simulator
 
-Compares the old and new contracts, identifies incompatible request and response structures, and generates regression scenarios. It serves a mock of the new contract and runs the existing integration against it, which separates changes that really break the code from those that only might.
+Compares the old and new contracts, identifies incompatible request and response structures, and generates regression scenarios. The repository's own tests then run with every API response converted to the new format, by a pytest plugin for Python and in an adjusted copy of the code for TypeScript and JavaScript. This separates changes that really break the code from those that only might.
 
 ### Researcher
 
@@ -176,7 +176,7 @@ Platform behaviour that shapes the design:
 
 ## GitHub pull requests
 
-Each pull request has a dedicated branch and includes the original API change, affected code paths, the repair and its reasoning, alternatives that were tried, and verification results including failures that existed before the patch. If the base branch has moved, the patch is verified again before the pull request is opened.
+Each pull request has a dedicated branch and a brief description: the API change, the affected code, one sentence about the fix, why it was chosen over the others, and how many tests passed and where they are. It says so when a fix only works after the API has changed. If the base branch has moved, the patch is verified again before the pull request is opened.
 
 ## Dashboard
 
@@ -222,7 +222,7 @@ The worker and database run in one Fly.io Sprite, and each repair in separate on
 | HTTPX | Sprites, GitHub and specification requests |
 | PyJWT | GitHub App authentication |
 | pinecone | Pinecone client |
-| tree-sitter and its Python grammar | Code analysis |
+| tree-sitter and its grammars for eight languages | Code analysis |
 | PyYAML | Reading OpenAPI documents |
 | oasdiff (command-line tool) | Specification comparison |
 | uv, pytest, Ruff, mypy | Development |

@@ -71,7 +71,7 @@ export type Repository = {
   tested: number;
 };
 
-const failedTests = (run: Run) => run.simulation.failed_tests.map((test) => test.split("::")[1]);
+const failedTests = (run: Run) => run.simulation.failed_tests.map((test) => test.split(/::| > | › /).pop()!);
 
 /** Steps from each function to one of `ends`, following calls backwards. */
 function distances(ends: string[], calls: Edge[]): Map<string, number> {

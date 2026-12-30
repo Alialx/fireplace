@@ -1,8 +1,8 @@
 # Fireplace
 
-An multi-agent system that maintains your software's external API integrations.
+A multi-agent system that maintains your software's external API integrations.
 
-Connect a repository, Fireplace maps which code depends on which APIs, watch those APIs for changes, trace if a change breaks, test repairs in isolated workspaces, and opens a pull request with a verified fix. Fireplace never merges to main and only opens pull requests.
+Fireplace maps which code depends on which APIs, watches those APIs for changes, traces what a change breaks, tests repairs in isolated workspaces and opens a pull request with a verified fix. It never merges to main.
 
 ## How it works
 
@@ -18,9 +18,19 @@ Connect a repository, Fireplace maps which code depends on which APIs, watch tho
 
 If no fix passes, Fireplace reports the failure and opens no pull request.
 
+### Languages
+
+| Language | Finds affected code | Repairs it | Needed for repairs |
+| --- | --- | --- | --- |
+| Python | Yes | Yes | `uv` lock file, `pytest`, `httpx` or `requests` |
+| TypeScript, JavaScript | Yes | Yes | `npm` or `pnpm` lock file, Vitest or Jest, a single package |
+| Go, Java, C#, Ruby, PHP | Yes | Not yet | |
+
+Projects that can't be repaired are only reported. Detection can miss code, so treat its result as a strong lead, not as proof.
+
 Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. PostgreSQL stores the graph and history, inside the same Sprite as Fireplace.
 
-The [project brief](docs/PROJECT_BRIEF.md) covers the architecture, security model and dependencies in depth.
+More: [usage guide](docs/USAGE.md), [project brief](docs/PROJECT_BRIEF.md) and [build log](docs/BUILD_LOG.md).
 
 ## Repository layout
 
@@ -29,8 +39,8 @@ agent/      Specialist agent roles and shared contracts
 backend/    API, Orchestrator, runtime and memory interfaces, SQL schema 
 web/        Dashboard 
 deploy/     Setup script for a Sprite
-examples/   A small API with a breaking change, and a project it breaks
-docs/       Project brief and build log
+examples/   Small APIs with breaking changes, and projects they break
+docs/       Usage guide, project brief and build log
 ```
 
 ## Try it yourself
@@ -72,9 +82,7 @@ Fireplace runs in one Sprite, together with its database. There is nothing to in
 
 A repair needs two more Sprites while it runs. The [spending limits](.env.example) for Claude are $0.10 per run and $1.00 in total.
 
-The GitHub connector can reach every repository of the account that set it up. Fireplace's own code limits it to the ones you list. To let GitHub enforce that limit, use a GitHub App instead: set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY_PATH`.
-
-Deleting the Sprite deletes the database with it. Lessons from past repairs stay in Pinecone.
+The [usage guide](docs/USAGE.md) covers watching an API on a schedule, updating, GitHub access and running from your own computer.
 
 ## Development
 
@@ -96,55 +104,6 @@ In a second terminal, start the dashboard
 cd web
 pnpm install
 pnpm dev
-```
-
-The dashboard shows recorded runs. To show live data for the bookshop example, list it in `FIREPLACE_PUBLIC_REPOSITORIES` in `.env`, and start the dashboard with `FIREPLACE_API_URL=http://127.0.0.1:8000`. The API has no login, so anyone who can reach it can read the code of the repositories listed there.
-
-Outside a Sprite there are no connectors. To run repairs from your own computer, copy `.env.example` to `.env` and set a Sprites token, the URL of a PostgreSQL database, and your own keys. Then create the tables and check each connection with `uv run python -m fireplace.setup` and `uv run python -m fireplace.check`.
-
-### More commands
-
-These need [oasdiff](https://github.com/oasdiff/oasdiff), which the setup script installs. To see what the example API change breaks, with the tests run in a Sprite:
-
-```sh
-uv run python -m fireplace.detect examples/demo_consumer examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --simulate
-```
-
-To repair the harder example, which has three breaking changes and a URL built at run time, and print the patch:
-
-```sh
-uv run python -m fireplace.repair examples/orders_consumer examples/demo_api/orders.v1.yaml examples/demo_api/orders.v2.yaml --local
-```
-
-Add `--dry-run` to print the patch without opening a pull request, or `--export FILE` to also save the whole run as JSON. The file includes your source code.
-
-Repairs use the Claude API, within the spending limits set in `.env`.
-
-### Watch an API
-
-Fireplace can check a specification on a schedule. The version it has when you add it is the one your code is expected to work with:
-
-```sh
-uv run python -m fireplace.monitor add OWNER/NAME https://api.example.com/openapi.yaml --provider example --every 24
-uv run python -m fireplace.orchestrator.worker --once
-uv run python -m fireplace.monitor list
-```
-
-The worker deletes workspaces that a stopped run left behind, checks what is due, then runs the queued jobs. Without `--once` it keeps running. A breaking change is only reported, until you ask for repairs:
-
-```sh
-uv run python -m fireplace.monitor repair OWNER/NAME           # this time
-uv run python -m fireplace.monitor auto-repair OWNER/NAME on   # from now on
-```
-
-Repairs open pull requests and use the Claude API, within your spending limits.
-
-To run the worker every hour, add a schedule from your own computer. It wakes the Sprite and lets it sleep again afterwards:
-
-```sh
-fly sprites automations create -s fireplace-gateway-main worker --cron '0 * * * *' \
-  --exec --after sleep_if_woken --timeout 1h -- \
-  bash -c 'cd ~/fireplace && uv run python -m fireplace.orchestrator.worker --once'
 ```
 
 ## Licence

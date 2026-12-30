@@ -30,8 +30,9 @@ class Run:
 
 
 def failed_tests(output: str) -> list[str]:
-    """The tests that pytest's short summary lists as failed."""
-    return re.findall(r"^FAILED (\S+)", output, re.M)
+    """The tests that pytest, Vitest or Jest lists as failed."""
+    found = re.findall(r"^FAILED (\S+)|^ FAIL +(\S+ > .+)|^ +● (.+ › .+|.+)$", output, re.M)
+    return list(dict.fromkeys(next(filter(None, names)).strip() for names in found))
 
 
 def _edge(edge: GraphEdge) -> dict[str, Any]:

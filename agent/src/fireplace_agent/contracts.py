@@ -43,6 +43,20 @@ class RepositoryMap(Contract):
     unresolved: list[CodeLocation] = Field(default_factory=list)
 
 
+class FieldRead(Contract):
+    operation: str
+    field: str
+
+
+class FunctionLinks(Contract):
+    """What a model found one function doing with an API."""
+
+    path: str
+    name: str
+    requests: list[str]
+    reads: list[FieldRead]
+
+
 class Impact(Contract):
     node: GraphNode
     confidence: float
@@ -55,6 +69,7 @@ class CheckResult(Contract):
     name: str
     command: str
     exit_code: int
+    tests: int = 0  # how many tests passed, if it ran any
 
     @property
     def passed(self) -> bool:

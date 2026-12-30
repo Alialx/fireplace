@@ -1,3 +1,4 @@
+import json
 import os
 import tarfile
 from collections.abc import Iterator
@@ -9,6 +10,7 @@ from uuid import UUID
 import psycopg
 import pytest
 
+from fireplace.api.app import repositories
 from fireplace.config import Settings
 from fireplace.graph import store
 from fireplace.orchestrator import queue
@@ -120,3 +122,38 @@ def test_live_mapping_one_api_leaves_the_others_open(
         [repository],
     ).fetchall()
     assert rows == [("1", 2), ("3", 2)]
+
+
+@live
+def test_live_the_newest_run_with_a_repair_is_shown(
+    connection: psycopg.Connection[Any], repository: UUID
+) -> None:
+    for number, repairs in enumerate(([], [{"strategy": "a"}], [{"strategy": "b"}], [])):
+        store.save_run(connection, repository, {"repairs": repairs})
+        connection.execute(
+            "update runs set created_at = now() + make_interval(secs => %s)"
+            " where repository_id = %s and created_at = now()",
+            [number + 1, repository],
+        )
+    assert store.load_run(connection, "test/queue") == {"repairs": [{"strategy": "b"}]}
+    assert store.load_run(connection, "test/other") is None
+
+
+@live
+def test_live_monitoring_lists_only_what_was_asked_for(
+    connection: psycopg.Connection[Any], repository: UUID
+) -> None:
+    other = store.save_repository(connection, "test/other", 0)
+    for each in (repository, other):
+        store.save_spec(connection, each, "demo", "https://api.example.com/a.yaml", {})
+        store.save_spec(connection, each, "demo", "file:demo/a.yaml", {})
+        for number in range(6):
+            payload = {"provider": f"p{number}"}
+            queue.enqueue(connection, each, "investigate", payload, f"{each}:{number}")
+    settings = Settings(FIREPLACE_PUBLIC_REPOSITORIES="test/queue,test/unknown")
+    [shown] = repositories(settings, connection)
+    assert (shown["name"], shown["auto_repair"], len(shown["jobs"])) == ("test/queue", False, 5)
+    [watched] = shown["watching"]
+    assert (watched["url"], watched["every_hours"]) == ("https://api.example.com/a.yaml", 24)
+    assert watched["failing"] is False
+    json.dumps(shown, default=str)

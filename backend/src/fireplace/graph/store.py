@@ -159,6 +159,64 @@ def load_version(connection: Connection[Any], version: UUID) -> dict[str, Any]:
     return document
 
 
+def save_run(connection: Connection[Any], repository_id: UUID, data: dict[str, Any]) -> None:
+    connection.execute(
+        "insert into runs (repository_id, data) values (%s, %s)", [repository_id, Jsonb(data)]
+    )
+
+
+def load_run(connection: Connection[Any], repository: str) -> dict[str, Any] | None:
+    """The newest run of a repository in which a repair was tried."""
+    row = connection.execute(
+        "select run.data from runs run join repositories r on r.id = run.repository_id"
+        " where r.full_name = %s and jsonb_array_length(run.data->'repairs') > 0"
+        " order by run.created_at desc limit 1",
+        [repository],
+    ).fetchone()
+    return row[0] if row else None
+
+
+def load_monitoring(connection: Connection[Any], names: Sequence[str]) -> list[dict[str, Any]]:
+    """The watched APIs of these repositories, and the five newest jobs of each."""
+    result: dict[UUID, dict[str, Any]] = {
+        row[0]: {"name": row[1], "auto_repair": row[2], "watching": [], "jobs": []}
+        for row in connection.execute(
+            "select id, full_name, auto_repair from repositories where full_name = any(%s)"
+            " order by full_name",
+            [list(names)],
+        )
+    }
+    ids = list(result)
+    for repository, provider, url, hours, checked, failing in connection.execute(
+        "select repository_id, provider, url, extract(epoch from check_interval)::float8 / 3600,"
+        " last_checked_at, last_error is not null from api_specs"
+        " where repository_id = any(%s) and url like 'https://%%' order by provider, url",
+        [ids],
+    ):
+        result[repository]["watching"].append(
+            {
+                "provider": provider,
+                "url": url,
+                "every_hours": hours,
+                "last_checked_at": checked,
+                "failing": failing,
+            }
+        )
+    for repository, provider, status, outcome, created in connection.execute(
+        "select repository_id, provider, status, outcome, created_at from ("
+        "  select repository_id, payload->>'provider' as provider, status,"
+        "   result->>'status' as outcome, created_at,"
+        "   row_number() over (partition by repository_id order by created_at desc) as place"
+        "  from jobs where repository_id = any(%s) and role = 'investigate') newest"
+        " where place <= 5 order by created_at desc",
+        [ids],
+    ):
+        result[repository]["jobs"].append(
+            {"provider": provider, "status": status, "outcome": outcome, "created_at": created}
+        )
+    return list(result.values())
+
+
 def may_repair(connection: Connection[Any], repository_id: UUID) -> bool:
     row = connection.execute(
         "select auto_repair from repositories where id = %s", [repository_id]

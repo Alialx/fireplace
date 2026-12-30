@@ -44,7 +44,7 @@ flowchart TB
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| API | `backend/src/fireplace/api` | Will serve the dashboard and receive GitHub webhooks. Only has a health check so far |
+| API | `backend/src/fireplace/api` | Serves the dashboard, for repositories listed as public. Will receive GitHub webhooks |
 | Orchestrator | `backend/src/fireplace/orchestrator` | Schedules jobs, stores results, updates the graph, opens pull requests |
 | Integration graph | `backend/src/fireplace/graph` | Stores and traverses dependencies |
 | Runtime | `backend/src/fireplace/runtime` | Creates, forks and destroys workspaces |

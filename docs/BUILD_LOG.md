@@ -140,6 +140,14 @@ Removed code and settings that nothing used:
 - **Other APIs are left alone:** calls to a repository's other APIs were reported as "could not resolve" and searched as if they might be affected. Only addresses that are built at run time are now.
 - **Recordings** include the link to the pull request, and a pull request lists each function once.
 
+## 13. Dashboard, live data and CI
+
+- **Pages:** the home page is a drawing of a fireplace, where the presents choose a repository and the stockings lead to the pages. Dependency Explorer, Change Impact and Repair History replaced the empty views of section 1, and Meet the Agents shows what each role did in a run.
+- **Saved runs:** every repair of a GitHub repository saves its whole run in the database, in the same format as `--export`. Dry runs and folders are not saved.
+- **Read API:** `/repositories` lists watched APIs and recent jobs, and `/repositories/OWNER/NAME/run` returns the newest run that tried a repair. There is no login, so only repositories in `FIREPLACE_PUBLIC_REPOSITORIES` are shown, and none are by default. A private repository gets the same answer as an unknown one.
+- **Live pages:** with `FIREPLACE_API_URL` set, the dashboard reads the API at most once a minute, and keeps the last page that worked if the API is down. Without it, or before the first saved run, it shows the recordings. Only the API that changed is live: the bookshop's other maps stay recorded.
+- **CI:** GitHub Actions checks every pull request with Ruff, mypy, all tests that need no paid service, including the database ones, and a build of the dashboard.
+
 ## Checked against real services
 
 - A removed response field was traced to the function that reads it and to that function's caller. Two unaffected functions were left out.
@@ -154,25 +162,21 @@ Removed code and settings that nothing used:
 - On Fly.io, the worker found a change in a specification published on GitHub, traced it to both affected functions and reported it. A second run found nothing to do.
 - With both keys removed, a full repair of the orders example found the affected code, verified two strategies and saved its lessons through the connectors. A workspace Sprite was refused by both.
 - On Fly.io, the worker repaired the demo repository after approval and opened a pull request, with Claude, Pinecone and GitHub all reached through connectors. It took about a minute and cost about $0.002.
+- A repair started by a Fly.io automation ran for 81 seconds with nobody connected. The Sprite stayed awake until it finished.
+- A repair was killed while it worked and left two Sprites behind. The cleanup kept them while they were new, deleted both when told two hours had passed, and left the gateway Sprite alone.
 
 ## Known limits
 
 - Detection reads Python only. Simulation needs `uv`, `pytest`, and `httpx` or `requests`.
 - Only changes to JSON response bodies are simulated.
 - When one field is removed and another of the same type is added, the simulation assumes a rename and carries the value over. Reviewers should confirm that this is true.
-- The dashboard is not connected to the data, and the monitor has no page there.
+- The public dashboard is a demo that shows only the recordings. It has no sign-in and is not connected to the API. To use Fireplace on their own code, people set it up in their own Fly.io account.
+- The dashboard has two fixed repositories, and only the bookshop can show live data.
 - Two specifications with the same provider and file name in one repository are treated as one API.
 - If an API changes twice before the first repair is merged, each change gets its own pull request.
 - Two APIs with the same path in one repository share a graph node.
 - A repair needs two Sprites at a time, and the gateway Sprite takes a third. The Fly.io trial allows three, so nothing else fits beside one repair.
 - With the GitHub connector, the limit to listed repositories is Fireplace's own check, not GitHub's.
 - The Pinecone connector can't delete a namespace. Fly.io says it can create an index, which setup now tries, but this is not tested yet.
+- The dashboard loads whole graphs. That is fine for the examples, at about 70 nodes per API, but a large repository would need to load only the part being viewed.
 - OpenRouter and GitHub webhooks are planned but not built.
-
-## To do
-
-- [ ] Schedule the worker there every hour, and check that the Sprite stays awake until it finishes.
-- [ ] Add read endpoints to the API, which only has `/health`, and load only the part of a graph being viewed.
-- [ ] Sign in with GitHub, directly or through WorkOS. The same GitHub App can sign users in and be installed on their repositories, but those are two steps.
-- [ ] Check that an installation belongs to the signed-in user, because its ID can be faked. Record who may see which repository.
-- [ ] Decide who pays for repairs. Until then, allow only chosen accounts.

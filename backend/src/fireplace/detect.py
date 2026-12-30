@@ -21,9 +21,10 @@ from psycopg import Connection
 
 from fireplace.config import Settings
 from fireplace.graph import store
-from fireplace.orchestrator.linker import Linker, find_links, not_repairable
+from fireplace.orchestrator.linker import Linker, find_links
 from fireplace.orchestrator.model import Model
 from fireplace.orchestrator.simulate import simulate
+from fireplace.orchestrator.toolchains import NotRepairable, choose
 from fireplace.runtime.sprites import SpritesRuntime
 from fireplace.services import NotConfigured, Services
 from fireplace_agent import openapi
@@ -178,17 +179,21 @@ def main() -> None:
         )
     print(f"saved     investigation {found.investigation_id}")
 
-    others = not_repairable([node.key for _, node, _ in found.affected])
-    if options.simulate and others:
-        print(f"not simulated, because that needs Python and this is {', '.join(others)}")
-    elif options.simulate and found.affected:
+    if options.simulate and found.affected:
         if settings.sprites_token is None:
             raise SystemExit("SPRITES_TOKEN is not set")
         token = settings.sprites_token.get_secret_value()
+        try:
+            toolchain = choose(options.repository, [node.key for _, node, _ in found.affected])
+        except NotRepairable as reason:
+            print(f"not simulated, because {reason}")
+            return
 
         async def run() -> None:
             async with SpritesRuntime(token) as runtime:
-                outcome, result = await simulate(runtime, options.repository, found.contract)
+                outcome, result = await simulate(
+                    runtime, options.repository, found.contract, toolchain
+                )
                 print(f"simulated {outcome}")
                 print("\n".join(f"  {line}" for line in result.stdout.splitlines()[-4:]))
 

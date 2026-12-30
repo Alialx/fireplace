@@ -34,16 +34,22 @@ from fireplace.graph import store
 from fireplace.memory import MemoryRecord
 from fireplace.memory.code import related as find_related
 from fireplace.orchestrator import repairer, researcher
-from fireplace.orchestrator.linker import find_links, not_repairable
+from fireplace.orchestrator.linker import find_links
 from fireplace.orchestrator.model import BudgetExceeded
 from fireplace.orchestrator.researcher import Strategy
 from fireplace.orchestrator.simulate import (
-    LINTERS,
     Outcome,
     judge,
     passing_linters,
     prepare,
     run_tests,
+)
+from fireplace.orchestrator.toolchains import (
+    LINTERS,
+    PYTHON,
+    NotRepairable,
+    Toolchain,
+    choose,
 )
 from fireplace.orchestrator.verifier import Files, verify
 from fireplace.runtime import Runtime
@@ -56,6 +62,11 @@ from fireplace_agent.source import source_files
 
 LESSONS = "lessons"
 Attempt = Callable[[Runtime, str, Strategy, str, Collection[str]], Awaitable[RepairCandidate]]
+
+
+_IMPORT = re.compile(r"""\bfrom\s+["']((?:\.{1,2}|[@~])/[^"']+)["']""")
+_TYPE = re.compile(r"^\s*(export\s+)?(declare\s+)?(interface|type)\s+\w", re.M)
+_CODE = re.compile(r"=>\s*\{|\bfunction\b|\bclass\b|^\s*(export\s+)?(let|var)\b", re.M)
 
 
 class BranchMoved(Exception):
@@ -99,12 +110,40 @@ def affected_keys(found: Detection, related: Sequence[str]) -> list[str]:
     return list(dict.fromkeys([*(node.key for _, node, _ in found.affected), *related]))
 
 
-def describe(root: Path, found: Detection, related: Sequence[str]) -> str:
+def editable_files(root: Path, found: Detection, related: Sequence[str]) -> set[str]:
+    """Files a repair may change: those with affected functions, those that make the changed
+    requests, and those that only hold types which the others import."""
+    changed = {change.operation for change in found.changes}
+    paths = {key.split("::")[0] for key in affected_keys(found, related)}
+    paths |= {
+        edge.source.key.split("::")[0]
+        for edge in found.graph.edges
+        if edge.source.kind == "function"
+        and edge.target.kind == "endpoint"
+        and edge.target.key in changed
+    }
+    imported = {
+        re.sub(r"^(\.{0,2}/|[@~]/)+|\.[cm]?[jt]s$", "", name)
+        for path in paths
+        for name in _IMPORT.findall((root / path).read_text(encoding="utf-8", errors="replace"))
+    }
+    for path, file in source_files(root):
+        stem = re.sub(r"(/index)?(\.d)?\.[cm]?tsx?$", "", path)
+        if stem != path and any(f"/{stem}".endswith(f"/{name}") for name in imported if name):
+            text = file.read_text(encoding="utf-8", errors="replace")
+            if _TYPE.search(text) and not _CODE.search(text):
+                paths.add(path)
+    return paths
+
+
+def describe(
+    root: Path, found: Detection, related: Sequence[str], toolchain: Toolchain = PYTHON
+) -> str:
     """Everything the agents need to know, so they spend fewer steps looking around."""
     changes = "\n".join(f"- {c.operation}: {c.description}" for c in found.changes)
     functions = "\n".join(f"- {key}" for key in affected_keys(found, related))
-    paths = sorted({key.split("::")[0] for key in affected_keys(found, related)})
-    tests = sorted(p.relative_to(root).as_posix() for p in root.rglob("test_*.py"))
+    paths = sorted(editable_files(root, found, related))
+    tests = [path for path in find_tests(root, {}, toolchain) if path not in paths]
     files = "\n\n".join(
         f"File {path}:\n{(root / path).read_text(encoding='utf-8')[:12000]}"
         for path in [*paths, *tests[:5]]
@@ -123,25 +162,26 @@ async def try_strategies(
     related: Sequence[str],
     strategies: Callable[[], list[Strategy]],
     attempt: Attempt,
+    toolchain: Toolchain = PYTHON,
 ) -> tuple[Simulation, list[Tried]]:
     """Try each strategy in its own copy of the repository, and verify it in another."""
     base = f"fireplace-{uuid.uuid4().hex[:8]}"
-    affected = {key.split("::")[0] for key in affected_keys(found, related)}
-    material = describe(root, found, related)
+    affected = editable_files(root, found, related)
+    material = describe(root, found, related, toolchain)
     tried: list[Tried] = []
     simulation = Simulation()
     stopped = None
     try:
         print(f"workspace {base} (Fly.io Sprite)")
-        await prepare(runtime, base, root, found.contract)
-        baseline = await run_tests(runtime, base, new_contract=False)
-        broken = await run_tests(runtime, base, new_contract=True)
+        await prepare(runtime, base, root, found.contract, toolchain)
+        baseline = await run_tests(runtime, base, toolchain, new_contract=False)
+        broken = await run_tests(runtime, base, toolchain, new_contract=True)
         outcome = judge(baseline, broken)
         print(f"simulated {outcome}")
         simulation = Simulation(outcome, broken.stdout)
         if outcome != "breaks":
             return simulation, tried
-        linters = await passing_linters(runtime, base)
+        linters = await passing_linters(runtime, base, toolchain)
         checkpoint = await runtime.checkpoint(base)
         for number, strategy in enumerate(strategies(), start=1):
             names = (f"{base}-r{number}", f"{base}-v{number}")
@@ -153,7 +193,14 @@ async def try_strategies(
                 await runtime.destroy(names[0])
                 await runtime.fork(base, checkpoint, names[1])
                 verdict, files, works_with_old = await verify(
-                    runtime, names[1], names[0], candidate.patch, affected, baseline, linters
+                    runtime,
+                    names[1],
+                    names[0],
+                    candidate.patch,
+                    affected,
+                    baseline,
+                    linters,
+                    toolchain,
                 )
             except (anthropic.APIError, httpx.HTTPError, SpritesError) as error:
                 # One failed attempt says nothing about the other strategies.
@@ -225,10 +272,10 @@ def _brief(explanation: str) -> str:
     return ""
 
 
-def find_tests(root: Path, changed: Files) -> list[str]:
+def find_tests(root: Path, changed: Files, toolchain: Toolchain = PYTHON) -> list[str]:
     """Where the tests are, including any that the repair added."""
     found = {path for path, _ in source_files(root)} | set(changed)
-    return sorted(path for path in found if re.search(r"(^|/)(test_[^/]*|[^/]*_test)\.py$", path))
+    return sorted(path for path in found if toolchain.test_file.search(path))
 
 
 def _passed(chosen: Tried, tests: Sequence[str]) -> str:
@@ -331,12 +378,14 @@ def lessons_from(found: Detection, tried: Sequence[Tried]) -> list[MemoryRecord]
     changes = "; ".join(change.description for change in found.changes)
     records = []
     for item in tried:
+        if item.verdict.regressions and all(check.passed for check in item.verdict.checks):
+            continue  # rejected by a review rule, which says nothing about the strategy
         if item.verdict.passed:
             old = "works" if item.works_with_old else "does not work"
             result = f"passed verification, and {old} with the old API format"
         else:
             failed = [check.name for check in item.verdict.checks if not check.passed]
-            result = f"failed verification ({', '.join(failed) or 'patch rejected by review'})"
+            result = f"failed verification ({', '.join(failed)})"
         text = f"Change: {changes}. Strategy: {item.candidate.strategy}. Result: {result}."
         # The same lesson always gets the same ID, so learning it twice does not add a copy.
         record_id = str(uuid.uuid5(uuid.NAMESPACE_URL, text))
@@ -452,8 +501,10 @@ async def repair(
         if report_only:
             print("reported  repairs are not allowed for this repository yet")
             return Report("reported", affected)
-        if others := not_repairable(affected):
-            print(f"reported  repairs only work for Python so far, not {', '.join(others)}")
+        try:
+            toolchain = choose(root, affected)
+        except NotRepairable as reason:
+            print(f"reported  not repaired, because {reason}")
             return Report("reported", affected)
 
         async def with_model(
@@ -463,7 +514,9 @@ async def repair(
             material: str,
             linters: Collection[str],
         ) -> RepairCandidate:
-            return await repairer.attempt(runtime, name, model, strategy, material, linters)
+            return await repairer.attempt(
+                runtime, name, model, strategy, material, linters, toolchain
+            )
 
         async with SpritesRuntime(sprites) as runtime:
             simulation, tried = await try_strategies(
@@ -471,8 +524,11 @@ async def repair(
                 root,
                 found,
                 related,
-                lambda: researcher.propose(model, describe(root, found, related), lessons),
+                lambda: researcher.propose(
+                    model, describe(root, found, related, toolchain), lessons
+                ),
                 attempt or with_model,
+                toolchain,
             )
         print(f"model     {model.name} by {services.route('anthropic')}, about ${model.spent:.4f}")
         chosen = select(tried)
@@ -521,7 +577,7 @@ async def repair(
                 commit=repository.commit(commit, chosen.files, title),
                 title=title,
                 body=pull_request_body(
-                    found, related, tried, chosen, find_tests(root, chosen.files)
+                    found, related, tried, chosen, find_tests(root, chosen.files, toolchain)
                 ),
             )
             url = str(pull["html_url"])

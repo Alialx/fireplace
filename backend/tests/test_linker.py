@@ -58,11 +58,6 @@ def test_a_large_repository_is_read_in_a_few_requests(tmp_path: Path) -> None:
     assert all(len(prompt) <= linker.MAX_BATCH + 1 for prompt in prompts)
 
 
-def test_only_python_can_be_repaired() -> None:
-    assert linker.not_repairable(["a.py::f"]) == []
-    assert linker.not_repairable(["a.py::f", "b/c.ts::g", "d.go::H"]) == ["Go", "TypeScript"]
-
-
 def test_other_languages_are_reported_and_never_repaired(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

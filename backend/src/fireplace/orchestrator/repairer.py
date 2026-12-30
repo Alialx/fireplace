@@ -7,7 +7,8 @@ from typing import Any
 
 from fireplace.orchestrator.model import Model
 from fireplace.orchestrator.researcher import Strategy
-from fireplace.orchestrator.simulate import LINTERS, REPOSITORY, run_tests
+from fireplace.orchestrator.simulate import REPOSITORY, WorkspaceError, run_tests
+from fireplace.orchestrator.toolchains import PYTHON, Toolchain
 from fireplace.runtime import Runtime
 from fireplace_agent.contracts import RepairCandidate
 
@@ -16,7 +17,7 @@ MAX_OUTPUT = 6000
 SYSTEM = """You repair code broken by a change in an external API, using one given strategy.
 Make the smallest change that works. Keep public function names, arguments and return values.
 Update test data to the new API format where needed, but never delete, skip or weaken a test.
-Only edit Python files that the change affects, and their tests.
+Only edit source files that the change affects, and their tests. Keep to their language and style.
 run_tests runs the suite twice: as written, and with API responses converted to the new format.
 It also runs the linters that the original code passes. All of them must pass.
 When they do, stop and reply with one plain sentence of at most 30 words for the pull request.
@@ -89,15 +90,20 @@ def _has_windows_lines(content: str) -> bool:
 
 
 async def use_tool(
-    runtime: Runtime, name: str, tool: str, values: dict[str, Any], linters: Collection[str] = ()
+    runtime: Runtime,
+    name: str,
+    tool: str,
+    values: dict[str, Any],
+    linters: Collection[str] = (),
+    toolchain: Toolchain = PYTHON,
 ) -> str:
     if tool == "run_tests":
         sections = []
         for title, new in (("As written", False), ("New API format", True)):
-            result = await run_tests(runtime, name, new_contract=new)
+            result = await run_tests(runtime, name, toolchain, new_contract=new)
             sections.append(f"{title}: exit code {result.exit_code}\n{result.stdout[-2500:]}")
         for title in linters:
-            result = await runtime.exec(name, LINTERS[title], cwd=REPOSITORY)
+            result = await runtime.exec(name, toolchain.linters[title], cwd=REPOSITORY)
             sections.append(f"{title}: exit code {result.exit_code}\n{result.stdout[-1500:]}")
         return "\n\n".join(sections)
     if tool not in ("read_file", "write_file", "replace_text"):
@@ -133,6 +139,7 @@ async def attempt(
     strategy: Strategy,
     material: str,
     linters: Collection[str] = (),
+    toolchain: Toolchain = PYTHON,
 ) -> RepairCandidate:
     """Let the model work in workspace `name`, then collect its changes as a patch."""
     prompt = f"<material>\n{material}\n</material>\n\n{strategy.title}\n{strategy.instructions}"
@@ -158,8 +165,8 @@ async def attempt(
                 continue
             failed = False
             try:
-                output = await use_tool(runtime, name, block.name, block.input, linters)
-            except (ToolError, KeyError, TypeError, AttributeError) as error:
+                output = await use_tool(runtime, name, block.name, block.input, linters, toolchain)
+            except (ToolError, WorkspaceError, KeyError, TypeError, AttributeError) as error:
                 output, failed = f"{type(error).__name__}: {error}", True
             results.append(
                 {

@@ -6,8 +6,7 @@ mentions the API. The Cartographer drops whatever its answer names that the code
 
 import json
 import re
-from collections.abc import Callable, Sequence
-from pathlib import PurePosixPath
+from collections.abc import Callable
 from typing import Any
 
 import anthropic
@@ -16,7 +15,7 @@ from pydantic import BaseModel
 from fireplace.orchestrator.model import BudgetExceeded, Model
 from fireplace_agent import openapi
 from fireplace_agent.contracts import FunctionLinks
-from fireplace_agent.source import LANGUAGES, Code, canonical
+from fireplace_agent.source import Code, canonical
 
 Linker = Callable[[Code, dict[str, dict[str, Any]]], list[FunctionLinks] | None]
 
@@ -102,9 +101,3 @@ def find_links(
     if left:
         print(f"{left} files that may use the API were too much to read, so check them yourself")
     return found
-
-
-def not_repairable(keys: Sequence[str]) -> list[str]:
-    """Languages of these functions that Fireplace can report on, but not repair yet."""
-    found = {LANGUAGES[PurePosixPath(key.split("::")[0]).suffix][0] for key in keys}
-    return sorted(found - {"Python"})

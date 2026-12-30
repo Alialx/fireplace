@@ -26,6 +26,7 @@ from fireplace.repair import (
     _plain,
     _why,
     changed_lines,
+    editable_files,
     find_tests,
     pull_request_body,
     select,
@@ -333,3 +334,31 @@ def test_a_run_where_every_attempt_was_stopped_is_an_error(
             asyncio.run(run)
     else:
         assert len(asyncio.run(run)[1]) == 1
+
+
+def test_a_repair_may_change_the_client_and_its_types(tmp_path: Path) -> None:
+    files = {
+        "src/api/client.ts": 'import type { Order } from "../types";\nexport const x = 1;\n',
+        "src/billing.ts": 'import { getOrder } from "@/api/client";\n',
+        "src/types.ts": "export interface Order { total: number }\n",
+        "src/other.ts": "export interface Other { total: number }\n",
+    }
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+    operation = "GET /orders/{id}"
+    change = ApiChange(
+        provider="orders", operation=operation, rule_id="x", breaking=True, description="x"
+    )
+    request = GraphEdge(
+        source=GraphNode(kind="function", key="src/api/client.ts::getOrder"),
+        target=GraphNode(kind="endpoint", key=operation),
+        kind="calls",
+        confidence=1.0,
+    )
+    affected = [(change, GraphNode(kind="function", key="src/billing.ts::total"), 0.8)]
+    graph = RepositoryMap(nodes=[request.source, request.target], edges=[request])
+    found = Detection(uuid4(), uuid4(), [change], affected, [], graph)
+    assert editable_files(tmp_path, found, []) == {
+        "src/api/client.ts", "src/billing.ts", "src/types.ts",
+    }  # fmt: skip

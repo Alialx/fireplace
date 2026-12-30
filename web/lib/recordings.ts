@@ -1,17 +1,17 @@
-import bookshopApis from "@/data/fireplace-example.apis.json";
-import bookshop from "@/data/fireplace-example.json";
-import orders from "@/data/orders_consumer.json";
+import python from "@/data/fireplace-demo.json";
+import typescript from "@/data/fireplace-demo-ts.json";
 
 /** A run, as the backend exports it. */
-export type Run = typeof bookshop | typeof orders;
-type Graph = { nodes: { id: string; kind: string; key: string }[]; edges: Edge[] };
+export type Run = typeof python | typeof typescript;
 
-/** A run on a GitHub repository is named OWNER/NAME. The others used a folder of our examples. */
+/** The recorded runs, in the order of the presents, with a readable name for the API that changed. */
+export const RECORDED: { run: Run; api: string }[] = [
+  { run: python, api: "Customers" },
+  { run: typescript, api: "Orders" },
+];
+
 const nameOf = (run: Run) => run.repository.split("/").at(-1)!;
-const sourceOf = (run: Run) =>
-  run.repository.includes("/")
-    ? `https://github.com/${run.repository}`
-    : `https://github.com/Alialx/fireplace/tree/main/examples/${run.repository}`;
+const sourceOf = (run: Run) => `https://github.com/${run.repository}`;
 
 type Edge = { source: string; target: string; kind: string; line: number | null };
 
@@ -58,14 +58,11 @@ export type RepositoryMap = {
   changes: Change[];
   failedTests: string[];
   totalTests: number;
-  /** Functions that are not on this map, because they do not use this API. */
-  hidden: number;
 };
 export type Repository = {
   name: string;
-  /** The API that changed in the recorded run comes first. */
-  maps: RepositoryMap[];
-  /** Functions in the whole repository, how many use any API, and how many of those a test calls directly. */
+  map: RepositoryMap;
+  /** Functions in the whole repository, how many use the API, and how many of those a test calls directly. */
   functions: number;
   atRisk: number;
   tested: number;
@@ -104,7 +101,9 @@ function toChanges(run: Run, links: Edge[]): Change[] {
     const contract = contracts.find(
       (each) => each.method === method && new RegExp(`^${each.pattern}`).test(path.replaceAll(/\{[^}]+\}/g, "1")),
     );
-    const fieldId = `field:${operation}#${field}`;
+    // A nested field, such as customer/email, is on the map by its own name.
+    const fieldIds = [field, field.split("/").at(-1)].map((name) => `field:${operation}#${name}`);
+    const fieldId = fieldIds.find((id) => links.some((link) => link.kind === "depends_on" && link.target === id)) ?? fieldIds[0];
     const readers = new Set(links.filter((link) => link.kind === "depends_on" && link.target === fieldId).map((link) => link.source));
     const types = change.description.match(/`type` changed from `(\w+)` to `(\w+)`/);
     const title = types
@@ -130,12 +129,18 @@ function toChanges(run: Run, links: Edge[]): Change[] {
   });
 }
 
-function toMap(run: Run, api = "", graph: Graph = run.graph, changed = true, onlyLinked = false): RepositoryMap {
-  const edges = graph.edges;
+/** Inline tests, as in Vitest and Jest, belong to their file and not to a function with a name. */
+function testName(id: string): string {
+  const [file, name] = id.replace(/^test:/, "").split("::");
+  return name === "(top level)" ? file.split("/").at(-1)! : name;
+}
+
+function toMap(run: Run, api: string): RepositoryMap {
+  const edges: Edge[] = run.graph.edges;
   const sources: Record<string, string> = run.sources;
-  const bySearch: string[] = changed ? run.found_by_search : [];
+  const bySearch: string[] = run.found_by_search;
   const inTests = new Set(edges.filter((edge) => edge.source.startsWith("module:tests/")).map((edge) => edge.target));
-  const nodes = graph.nodes.filter(
+  const nodes = run.graph.nodes.filter(
     (node) => ["function", "endpoint", "field"].includes(node.kind) && !inTests.has(node.id),
   );
   const ids = new Set(nodes.map((node) => node.id));
@@ -149,7 +154,7 @@ function toMap(run: Run, api = "", graph: Graph = run.graph, changed = true, onl
   const depth = (id: string) => toApi.get(id) ?? (toLast.get(id) ?? 0) + 1;
   const deepest = Math.max(1, ...nodes.map((node) => depth(node.id)));
 
-  const all = nodes.map((node): Item => {
+  const items = nodes.map((node): Item => {
     if (node.kind === "endpoint") return { id: node.id, kind: "endpoint", name: node.key, column: deepest, linked: true };
     if (node.kind === "field") {
       return { id: node.id, kind: "field", name: node.key.split("#")[1], column: deepest + 1, linked: true };
@@ -166,39 +171,32 @@ function toMap(run: Run, api = "", graph: Graph = run.graph, changed = true, onl
       bySearch: bySearch.includes(node.key),
       tests: edges
         .filter((edge) => edge.kind === "validates" && edge.target === node.id)
-        .map((edge) => edge.source.split("::")[1]),
+        .map((edge) => testName(edge.source)),
     };
   });
-  const items = onlyLinked ? all.filter((item) => item.linked || item.bySearch) : all;
-  const shown = new Set(items.map((item) => item.id));
-  const visible = links.filter((link) => shown.has(link.source) && shown.has(link.target));
   return {
     api,
     repository: nameOf(run),
     recordedAt: run.recorded_at,
     sourceUrl: sourceOf(run),
     items,
-    links: visible,
-    changes: changed ? toChanges(run, visible) : [],
-    failedTests: changed ? failedTests(run) : [],
-    totalTests: run.graph.nodes.filter((node) => node.kind === "test").length,
-    hidden: all.length - items.length,
+    links,
+    changes: toChanges(run, links),
+    failedTests: failedTests(run),
+    totalTests: run.simulation.total_tests,
   };
 }
 
-function toRepository(run: Run, apis?: Record<string, Graph & { title: string }>): Repository {
-  const maps = apis
-    ? Object.entries(apis).map(([name, graph]) => toMap(run, graph.title, graph, name === run.provider, true))
-    : [toMap(run)];
-  const users = new Map(
-    maps.flatMap((map) => map.items).filter((item) => item.kind === "function" && (item.linked || item.bySearch)).map((item) => [item.id, item]),
-  );
+function toRepository(run: Run, api: string): Repository {
+  const map = toMap(run, api);
+  const functions = map.items.filter((item) => item.kind === "function");
+  const users = functions.filter((item) => item.linked || item.bySearch);
   return {
     name: nameOf(run),
-    maps,
-    functions: maps[0].items.filter((item) => item.kind === "function").length + maps[0].hidden,
-    atRisk: users.size,
-    tested: [...users.values()].filter((item) => item.tests?.length).length,
+    map,
+    functions: functions.length,
+    atRisk: users.length,
+    tested: users.filter((item) => item.tests?.length).length,
   };
 }
 
@@ -256,12 +254,16 @@ function parsePatch(patch: string): DiffFile[] {
 
 function toRepairs(run: Run): RepairRun {
   const chosen = run.repairs.find((repair) => repair.selected);
+  // Size only decides between repairs that are equally safe to merge.
+  const bySize = run.repairs.some(
+    (repair) => repair.passed && !repair.selected && repair.works_with_old_format === chosen?.works_with_old_format,
+  );
   const repairs = run.repairs.map((repair): Repair => {
     // The same rule as the backend: works with the old format first, then the smallest code change.
     let verdict = "It did not pass every check, so Fireplace rejected it.";
     if (repair.selected) {
       verdict = `It passed every check${repair.works_with_old_format ? ", still works with the old API format" : ""}`;
-      verdict += run.repairs.length > 1 ? " and needed the smallest code change." : ".";
+      verdict += bySize ? " and needed the smallest code change." : ".";
     } else if (repair.passed) {
       verdict = chosen?.works_with_old_format && !repair.works_with_old_format
         ? "It passed every check, but it does not work with the old API format."
@@ -274,7 +276,7 @@ function toRepairs(run: Run): RepairRun {
       strategy: repair.strategy,
       explanation: repair.explanation,
       verdict,
-      reason: [repair.works_with_old_format && "works with both API formats", run.repairs.length > 1 && "smallest code change"]
+      reason: [repair.works_with_old_format && "works with both API formats", bySize && "smallest code change"]
         .filter(Boolean).join(", ") || "passed every check",
       status: repair.selected ? "chosen" : repair.passed ? "passed" : "rejected",
       checks: [
@@ -302,18 +304,7 @@ function toRepairs(run: Run): RepairRun {
   };
 }
 
-export const recordedRun: Run = bookshop;
+/** The maps to show. `runs` holds the newest run of each repository, in the order of `RECORDED`. */
+export const repositoryMaps = (runs: Run[]): Repository[] => runs.map((run, index) => toRepository(run, RECORDED[index].api));
 
-/** The maps to show. `run` is the newest run of the bookshop. Its other APIs keep their recorded maps. */
-export function repositoryMaps(run: Run): Repository[] {
-  const recorded: Record<string, Graph & { title: string }> = bookshopApis;
-  const title = recorded[run.provider]?.title ?? run.provider;
-  const changed = run === recordedRun ? recorded[run.provider] : { title, ...run.graph };
-  // The API that changed comes first.
-  return [toRepository(run, { [run.provider]: changed, ...others(recorded, run.provider) }), toRepository(orders)];
-}
-
-const others = <T,>(all: Record<string, T>, name: string) =>
-  Object.fromEntries(Object.entries(all).filter(([each]) => each !== name));
-
-export const repairRuns = (run: Run): RepairRun[] => [toRepairs(run), toRepairs(orders)];
+export const repairRuns = (runs: Run[]): RepairRun[] => runs.map(toRepairs);

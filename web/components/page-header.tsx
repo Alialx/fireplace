@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
-import { VIEWS } from "@/components/choices";
+import { REPOSITORIES, VIEWS } from "@/components/choices";
 import { useRepository } from "@/components/use-repository";
 
 function Header({ title, repository }: { title: string; repository?: string }) {
+  const language = REPOSITORIES.find((each) => each.name === repository)?.language;
   const link = (path: string) => (repository ? `${path}?repo=${repository}` : path);
   return (
     <header className="page-header">
@@ -15,7 +16,7 @@ function Header({ title, repository }: { title: string; repository?: string }) {
         </svg>
       </Link>
       <h1>{title}</h1>
-      {repository && <span className="pill">Repo selected: {repository}</span>}
+      {repository && <span className="pill">Repo selected: {repository} ({language})</span>}
       <nav className="steps" aria-label="Steps">
         <ol>
           {VIEWS.map((view) => (

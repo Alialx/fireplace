@@ -1,4 +1,4 @@
-import { recordedRun, type Run } from "@/lib/recordings";
+import { RECORDED, type Run } from "@/lib/recordings";
 
 /** One repository's part of the API's answer to `/repositories`. */
 export type Monitoring = {
@@ -7,9 +7,6 @@ export type Monitoring = {
   watching: { provider: string; url: string; every_hours: number; last_checked_at: string | null; failing: boolean }[];
   jobs: { provider: string; status: string; outcome: string | null; created_at: string }[];
 };
-
-/** The repositories shown, by their full names. A practice run on a folder is never on the API. */
-const LIVE = "Alialx/fireplace-example";
 
 /**
  * Reads from Fireplace's API, or returns undefined when none is set or it has no such page.
@@ -24,9 +21,9 @@ async function read<T>(path: string): Promise<T | undefined> {
   return response.json();
 }
 
-/** The newest run of the example repository, or the recorded one. */
-export async function latestRun(): Promise<Run> {
-  return (await read<Run>(`/repositories/${LIVE}/run`)) ?? recordedRun;
+/** The newest run of each repository, or the recorded one. */
+export function latestRuns(): Promise<Run[]> {
+  return Promise.all(RECORDED.map(async ({ run }) => (await read<Run>(`/repositories/${run.repository}/run`)) ?? run));
 }
 
 export async function monitoring(): Promise<Monitoring[]> {

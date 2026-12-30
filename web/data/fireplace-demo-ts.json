@@ -1,0 +1,523 @@
+{
+  "graph": {
+    "edges": [
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:src/billing.ts",
+        "target": "function:src/billing.ts::orderTotal",
+        "confidence": 1.0
+      },
+      {
+        "kind": "calls",
+        "line": 4,
+        "path": "src/billing.ts",
+        "source": "function:src/billing.ts::orderTotal",
+        "target": "function:src/client.ts::getOrder",
+        "confidence": 0.9
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "endpoint:GET /orders/{order_id}",
+        "target": "field:GET /orders/{order_id}#total",
+        "confidence": 1.0
+      },
+      {
+        "kind": "depends_on",
+        "line": 3,
+        "path": "src/billing.ts",
+        "source": "function:src/billing.ts::orderTotal",
+        "target": "field:GET /orders/{order_id}#total",
+        "confidence": 0.8
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:src/billing.ts",
+        "target": "function:src/billing.ts::totalWithTax",
+        "confidence": 1.0
+      },
+      {
+        "kind": "calls",
+        "line": 9,
+        "path": "src/billing.ts",
+        "source": "function:src/billing.ts::totalWithTax",
+        "target": "function:src/billing.ts::orderTotal",
+        "confidence": 0.9
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:src/billing.ts",
+        "target": "function:src/billing.ts::nextOrderId",
+        "confidence": 1.0
+      },
+      {
+        "kind": "calls",
+        "line": 13,
+        "path": "src/billing.ts",
+        "source": "function:src/billing.ts::nextOrderId",
+        "target": "function:src/client.ts::getOrder",
+        "confidence": 0.9
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "endpoint:GET /orders/{order_id}",
+        "target": "field:GET /orders/{order_id}#id",
+        "confidence": 1.0
+      },
+      {
+        "kind": "depends_on",
+        "line": 12,
+        "path": "src/billing.ts",
+        "source": "function:src/billing.ts::nextOrderId",
+        "target": "field:GET /orders/{order_id}#id",
+        "confidence": 0.8
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:src/client.ts",
+        "target": "function:src/client.ts::getOrder",
+        "confidence": 1.0
+      },
+      {
+        "kind": "calls",
+        "line": 9,
+        "path": "src/client.ts",
+        "source": "function:src/client.ts::getOrder",
+        "target": "endpoint:GET /orders/{order_id}",
+        "confidence": 0.8
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:src/receipts.ts",
+        "target": "function:src/receipts.ts::receiptRecipient",
+        "confidence": 1.0
+      },
+      {
+        "kind": "calls",
+        "line": 4,
+        "path": "src/receipts.ts",
+        "source": "function:src/receipts.ts::receiptRecipient",
+        "target": "function:src/client.ts::getOrder",
+        "confidence": 0.9
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "endpoint:GET /orders/{order_id}",
+        "target": "field:GET /orders/{order_id}#customer",
+        "confidence": 1.0
+      },
+      {
+        "kind": "depends_on",
+        "line": 4,
+        "path": "src/receipts.ts",
+        "source": "function:src/receipts.ts::receiptRecipient",
+        "target": "field:GET /orders/{order_id}#customer",
+        "confidence": 0.8
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "provider:orders",
+        "target": "endpoint:GET /orders/{order_id}",
+        "confidence": 1.0
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "endpoint:GET /orders/{order_id}",
+        "target": "field:GET /orders/{order_id}#email",
+        "confidence": 1.0
+      },
+      {
+        "kind": "depends_on",
+        "line": 5,
+        "path": "src/receipts.ts",
+        "source": "function:src/receipts.ts::receiptRecipient",
+        "target": "field:GET /orders/{order_id}#email",
+        "confidence": 0.8
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:src/receipts.ts",
+        "target": "function:src/receipts.ts::receiptSubject",
+        "confidence": 1.0
+      },
+      {
+        "kind": "contains",
+        "line": null,
+        "path": null,
+        "source": "module:tests/orders.test.ts",
+        "target": "test:tests/orders.test.ts::(top level)",
+        "confidence": 1.0
+      },
+      {
+        "kind": "validates",
+        "line": 12,
+        "path": "tests/orders.test.ts",
+        "source": "test:tests/orders.test.ts::(top level)",
+        "target": "function:src/billing.ts::orderTotal",
+        "confidence": 0.9
+      },
+      {
+        "kind": "validates",
+        "line": 16,
+        "path": "tests/orders.test.ts",
+        "source": "test:tests/orders.test.ts::(top level)",
+        "target": "function:src/billing.ts::totalWithTax",
+        "confidence": 0.9
+      },
+      {
+        "kind": "validates",
+        "line": 20,
+        "path": "tests/orders.test.ts",
+        "source": "test:tests/orders.test.ts::(top level)",
+        "target": "function:src/billing.ts::nextOrderId",
+        "confidence": 0.9
+      },
+      {
+        "kind": "validates",
+        "line": 24,
+        "path": "tests/orders.test.ts",
+        "source": "test:tests/orders.test.ts::(top level)",
+        "target": "function:src/receipts.ts::receiptRecipient",
+        "confidence": 0.9
+      },
+      {
+        "kind": "validates",
+        "line": 28,
+        "path": "tests/orders.test.ts",
+        "source": "test:tests/orders.test.ts::(top level)",
+        "target": "function:src/receipts.ts::receiptSubject",
+        "confidence": 0.9
+      }
+    ],
+    "nodes": [
+      {
+        "id": "endpoint:GET /orders/{order_id}",
+        "key": "GET /orders/{order_id}",
+        "kind": "endpoint"
+      },
+      {
+        "id": "field:GET /orders/{order_id}#customer",
+        "key": "GET /orders/{order_id}#customer",
+        "kind": "field"
+      },
+      {
+        "id": "field:GET /orders/{order_id}#email",
+        "key": "GET /orders/{order_id}#email",
+        "kind": "field"
+      },
+      {
+        "id": "field:GET /orders/{order_id}#id",
+        "key": "GET /orders/{order_id}#id",
+        "kind": "field"
+      },
+      {
+        "id": "field:GET /orders/{order_id}#total",
+        "key": "GET /orders/{order_id}#total",
+        "kind": "field"
+      },
+      {
+        "id": "function:src/billing.ts::nextOrderId",
+        "key": "src/billing.ts::nextOrderId",
+        "kind": "function"
+      },
+      {
+        "id": "function:src/billing.ts::orderTotal",
+        "key": "src/billing.ts::orderTotal",
+        "kind": "function"
+      },
+      {
+        "id": "function:src/billing.ts::totalWithTax",
+        "key": "src/billing.ts::totalWithTax",
+        "kind": "function"
+      },
+      {
+        "id": "function:src/client.ts::getOrder",
+        "key": "src/client.ts::getOrder",
+        "kind": "function"
+      },
+      {
+        "id": "function:src/receipts.ts::receiptRecipient",
+        "key": "src/receipts.ts::receiptRecipient",
+        "kind": "function"
+      },
+      {
+        "id": "function:src/receipts.ts::receiptSubject",
+        "key": "src/receipts.ts::receiptSubject",
+        "kind": "function"
+      },
+      {
+        "id": "module:src/billing.ts",
+        "key": "src/billing.ts",
+        "kind": "module"
+      },
+      {
+        "id": "module:src/client.ts",
+        "key": "src/client.ts",
+        "kind": "module"
+      },
+      {
+        "id": "module:src/receipts.ts",
+        "key": "src/receipts.ts",
+        "kind": "module"
+      },
+      {
+        "id": "module:tests/orders.test.ts",
+        "key": "tests/orders.test.ts",
+        "kind": "module"
+      },
+      {
+        "id": "provider:orders",
+        "key": "orders",
+        "kind": "provider"
+      },
+      {
+        "id": "test:tests/orders.test.ts::(top level)",
+        "key": "tests/orders.test.ts::(top level)",
+        "kind": "test"
+      }
+    ]
+  },
+  "model": "claude-haiku-5-5",
+  "commit": "c9d55f55a6fcc81e9f18d8eb32ac0a51f042cbed",
+  "format": 1,
+  "changes": [
+    {
+      "rule": "response-property-type-changed",
+      "field": "id",
+      "affected": [
+        {
+          "function": "src/billing.ts::nextOrderId",
+          "confidence": 0.8
+        }
+      ],
+      "operation": "GET /orders/{order_id}",
+      "description": "the `id` response's property `type` changed from `integer` to `string` for status `200`"
+    },
+    {
+      "rule": "response-required-property-removed",
+      "field": "email",
+      "affected": [
+        {
+          "function": "src/receipts.ts::receiptRecipient",
+          "confidence": 0.8
+        }
+      ],
+      "operation": "GET /orders/{order_id}",
+      "description": "removed the required property `customer/email` from the response with the `200` status"
+    },
+    {
+      "rule": "response-required-property-removed",
+      "field": "total",
+      "affected": [
+        {
+          "function": "src/billing.ts::orderTotal",
+          "confidence": 0.8
+        },
+        {
+          "function": "src/billing.ts::totalWithTax",
+          "confidence": 0.8
+        }
+      ],
+      "operation": "GET /orders/{order_id}",
+      "description": "removed the required property `total` from the response with the `200` status"
+    }
+  ],
+  "lessons": [
+    "Change: the `id` response's property `type` changed from `integer` to `string` for status `200`; removed the required property `customer/email` from the response with the `200` status; removed the required property `total` from the response with the `200` status. Strategy: Read only the new fields. Result: passed verification, and works with the old API format.",
+    "Change: the `id` response's property `type` changed from `integer` to `string` for status `200`; removed the required property `customer/email` from the response with the `200` status; removed the required property `total` from the response with the `200` status. Strategy: Compatibility adapter accepting both response formats. Result: passed verification, and works with the old API format.",
+    "Change: the `id` response's property `type` changed from `integer` to `string` for status `200`; removed the required property `customer/email` from the response with the `200` status; removed the required property `total` from the response with the `200` status. Strategy: Compatibility adapter normalising both response formats in client. Result: passed verification, and works with the old API format."
+  ],
+  "repairs": [
+    {
+      "patch": "diff --git a/src/client.ts b/src/client.ts\nindex 021f7ac..33ae1ac 100644\n--- a/src/client.ts\n+++ b/src/client.ts\n@@ -6,8 +6,27 @@ export interface Order {\n   customer: { email: string };\n }\n \n+interface RawOrder {\n+  id: number | string;\n+  total?: number;\n+  amount?: { value: number; currency: string };\n+  customer: { email?: string; contact_email?: string };\n+}\n+\n+function normalizeOrder(raw: unknown): Order {\n+  const order = raw as RawOrder;\n+  return {\n+    id: typeof order.id === \"string\" ? Number(order.id) : order.id,\n+    total: order.amount !== undefined ? order.amount.value : (order.total as number),\n+    customer: {\n+      email: (order.customer.email ?? order.customer.contact_email) as string,\n+    },\n+  };\n+}\n+\n export async function getOrder(orderId: number): Promise<Order> {\n   const response = await fetch(`${BASE_URL}/orders/${orderId}`);\n   if (!response.ok) throw new Error(`Orders API answered ${response.status}`);\n-  return (await response.json()) as Order;\n+  const raw: unknown = await response.json();\n+  return normalizeOrder(raw);\n }\n",
+      "checks": [
+        {
+          "name": "TypeScript",
+          "passed": true,
+          "command": "typescript"
+        },
+        {
+          "name": "Tests",
+          "passed": true,
+          "command": "vitest"
+        },
+        {
+          "name": "Tests against the new API",
+          "passed": true,
+          "command": "vitest with new API responses"
+        }
+      ],
+      "passed": true,
+      "problems": [],
+      "selected": true,
+      "strategy": "Compatibility adapter normalising both formats in client",
+      "explanation": "Made `getOrder` in `src/client.ts` accept both the old and new response formats, normalizing them into the existing `Order` shape; all tests and linters pass.",
+      "builds_on_lesson": 3,
+      "works_with_old_format": true
+    },
+    {
+      "patch": "diff --git a/src/billing.ts b/src/billing.ts\nindex 026b304..73037e9 100644\n--- a/src/billing.ts\n+++ b/src/billing.ts\n@@ -2,7 +2,7 @@ import { getOrder } from \"./client\";\n \n export async function orderTotal(orderId: number): Promise<number> {\n   const order = await getOrder(orderId);\n-  return order.total;\n+  return order.amount.value;\n }\n \n export async function totalWithTax(orderId: number, rate: number): Promise<number> {\n@@ -11,5 +11,5 @@ export async function totalWithTax(orderId: number, rate: number): Promise<numbe\n \n export async function nextOrderId(orderId: number): Promise<number> {\n   const order = await getOrder(orderId);\n-  return order.id + 1;\n+  return Number(order.id) + 1;\n }\ndiff --git a/src/client.ts b/src/client.ts\nindex 021f7ac..7f1d27c 100644\n--- a/src/client.ts\n+++ b/src/client.ts\n@@ -1,9 +1,9 @@\n const BASE_URL = \"https://api.example.com\";\n \n export interface Order {\n-  id: number;\n-  total: number;\n-  customer: { email: string };\n+  id: string;\n+  amount: { value: number; currency: string };\n+  customer: { contact_email: string };\n }\n \n export async function getOrder(orderId: number): Promise<Order> {\ndiff --git a/src/receipts.ts b/src/receipts.ts\nindex a685f08..9e476ca 100644\n--- a/src/receipts.ts\n+++ b/src/receipts.ts\n@@ -2,7 +2,7 @@ import { getOrder } from \"./client\";\n \n export async function receiptRecipient(orderId: number): Promise<string> {\n   const { customer } = await getOrder(orderId);\n-  return customer.email.toLowerCase();\n+  return customer.contact_email.toLowerCase();\n }\n \n export function receiptSubject(orderId: number): string {\ndiff --git a/tests/orders.test.ts b/tests/orders.test.ts\nindex bb1984c..fbe4cd3 100644\n--- a/tests/orders.test.ts\n+++ b/tests/orders.test.ts\n@@ -2,7 +2,11 @@ import { beforeEach, expect, test, vi } from \"vitest\";\n import { nextOrderId, orderTotal, totalWithTax } from \"../src/billing\";\n import { receiptRecipient, receiptSubject } from \"../src/receipts\";\n \n-const ORDER = { id: 7, total: 20, customer: { email: \"Sam@Example.com\" } };\n+const ORDER = {\n+  id: \"7\",\n+  amount: { value: 20, currency: \"USD\" },\n+  customer: { contact_email: \"Sam@Example.com\" },\n+};\n \n beforeEach(() => {\n   vi.stubGlobal(\"fetch\", async () => Response.json(ORDER));\n",
+      "checks": [
+        {
+          "name": "TypeScript",
+          "passed": true,
+          "command": "typescript"
+        },
+        {
+          "name": "Tests",
+          "passed": true,
+          "command": "vitest"
+        },
+        {
+          "name": "Tests against the new API",
+          "passed": true,
+          "command": "vitest with new API responses"
+        },
+        {
+          "name": "Original tests against the new API",
+          "passed": true,
+          "command": "vitest with new API responses"
+        }
+      ],
+      "passed": true,
+      "problems": [],
+      "selected": false,
+      "strategy": "Change internal Order model to new field names",
+      "explanation": "The order code now reads the new response shape (string `id`, `amount.value`, `customer.contact_email`) and no longer supports the old format.",
+      "builds_on_lesson": null,
+      "works_with_old_format": false
+    }
+  ],
+  "seconds": 145,
+  "sources": {
+    "src/client.ts::getOrder": "async function getOrder(orderId: number): Promise<Order> {\n  const response = await fetch(`${BASE_URL}/orders/${orderId}`);\n  if (!response.ok) throw new Error(`Orders API answered ${response.status}`);\n  return (await response.json()) as Order;\n}",
+    "src/billing.ts::orderTotal": "async function orderTotal(orderId: number): Promise<number> {\n  const order = await getOrder(orderId);\n  return order.total;\n}",
+    "src/billing.ts::nextOrderId": "async function nextOrderId(orderId: number): Promise<number> {\n  const order = await getOrder(orderId);\n  return order.id + 1;\n}",
+    "src/billing.ts::totalWithTax": "async function totalWithTax(orderId: number, rate: number): Promise<number> {\n  return Math.round((await orderTotal(orderId)) * (1 + rate) * 100) / 100;\n}",
+    "src/receipts.ts::receiptSubject": "function receiptSubject(orderId: number): string {\n  return `Receipt for order ${orderId}`;\n}",
+    "src/receipts.ts::receiptRecipient": "async function receiptRecipient(orderId: number): Promise<string> {\n  const { customer } = await getOrder(orderId);\n  return customer.email.toLowerCase();\n}"
+  },
+  "contract": [
+    {
+      "new": {
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "customer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "required": [],
+            "properties": {}
+          },
+          "amount": {
+            "type": "object",
+            "required": [
+              "value",
+              "currency"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "required": [],
+                "properties": {}
+              },
+              "currency": {
+                "type": "string",
+                "required": [],
+                "properties": {}
+              }
+            }
+          },
+          "customer": {
+            "type": "object",
+            "required": [
+              "contact_email"
+            ],
+            "properties": {
+              "contact_email": {
+                "type": "string",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        }
+      },
+      "old": {
+        "type": "object",
+        "required": [
+          "id",
+          "total",
+          "customer"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "required": [],
+            "properties": {}
+          },
+          "total": {
+            "type": "number",
+            "required": [],
+            "properties": {}
+          },
+          "customer": {
+            "type": "object",
+            "required": [
+              "email"
+            ],
+            "properties": {
+              "email": {
+                "type": "string",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        }
+      },
+      "method": "GET",
+      "pattern": "/orders/[^/]+/?$"
+    }
+  ],
+  "cost_usd": 0.003913,
+  "provider": "orders",
+  "repository": "Alialx/fireplace-demo-ts",
+  "simulation": {
+    "outcome": "breaks",
+    "failed_tests": [
+      "tests/orders.test.ts > order total",
+      "tests/orders.test.ts > total with tax",
+      "tests/orders.test.ts > next order id",
+      "tests/orders.test.ts > receipt recipient"
+    ],
+    "total_tests": 5
+  },
+  "recorded_at": "2026-12-30T22:28:52+00:00",
+  "pull_request": "https://github.com/Alialx/fireplace-demo-ts/pull/1",
+  "found_by_search": []
+}

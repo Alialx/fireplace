@@ -180,6 +180,11 @@ def select(tried: Sequence[Tried]) -> Tried | None:
     )
 
 
+def write_json(path: Path, data: dict[str, Any]) -> None:
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
 def _plain(text: str) -> str:
     """Model text for a pull request: no user mentions, and nothing that closes a table cell."""
     return " ".join(text.replace("@", "@\u200b").replace("|", "\\|").split())
@@ -191,7 +196,10 @@ def pull_request_body(
     lines = ["## API change", ""]
     lines += [f"- `{c.operation}`: {c.description}" for c in found.changes]
     lines += ["", "## Affected code", ""]
-    lines += [f"- `{node.key}` ({sure:.0%} confidence)" for _, node, sure in found.affected]
+    surest: dict[str, float] = {}  # several changes can affect the same function
+    for _, node, sure in found.affected:
+        surest[node.key] = max(sure, surest.get(node.key, 0))
+    lines += [f"- `{key}` ({sure:.0%} confidence)" for key, sure in surest.items()]
     lines += [f"- `{key}` (found by code search, its URL is built at run time)" for key in related]
     lines += ["", "## Repair", "", f"**{_plain(chosen.candidate.strategy)}**", ""]
     lines += [_plain(chosen.candidate.explanation), "", "## When to merge", ""]
@@ -430,8 +438,7 @@ async def repair(
             )
             sources = function_sources(root)
             data = snapshot(run, found, related, sources, lessons, simulation, tried, chosen)
-            text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-            export.write_text(text, encoding="utf-8", newline="\n")
+            write_json(export, data)
             print(f"exported  {export}, which includes source code")
 
         if chosen:
@@ -457,6 +464,8 @@ async def repair(
             )
             url = str(pull["html_url"])
             print(f"opened    {url}")
+            if export:
+                write_json(export, data | {"pull_request": url})
         with connection.transaction():
             save_candidates(connection, investigation, tried, chosen)
             connection.execute(

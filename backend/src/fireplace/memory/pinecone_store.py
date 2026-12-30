@@ -15,6 +15,17 @@ from fireplace.memory.base import MemoryHit, MemoryRecord
 EMBED_MODEL = "llama-text-embed-v2"
 MAX_BATCH = 96  # Pinecone's limit for writes that embed text
 METADATA_PREFIX = "meta_"
+SCHEMA: dict[str, Any] = {
+    "fields": {
+        "text": {
+            "type": "string",
+            "full_text_search": {"language": "en"},
+            "embed": {"model": EMBED_MODEL},
+        }
+    }
+}
+DEPLOYMENT = {"deployment_type": "managed", "cloud": "aws", "region": "us-east-1"}
+READY_SECONDS = 120
 API_VERSION = "2026-10"
 ATTEMPTS = 4  # the official client also retries brief failures
 
@@ -26,17 +37,9 @@ def create_index(api_key: str, name: str) -> bool:
         return False
     client.indexes.create(
         name=name,
-        schema={
-            "fields": {
-                "text": {
-                    "type": "string",
-                    "full_text_search": {"language": "en"},
-                    "embed": {"model": EMBED_MODEL},
-                }
-            }
-        },
-        deployment={"deployment_type": "managed", "cloud": "aws", "region": "us-east-1"},
-        timeout=120,
+        schema=SCHEMA,
+        deployment=DEPLOYMENT,
+        timeout=READY_SECONDS,
     )
     return True
 
@@ -110,6 +113,7 @@ class PineconeConnector:
 
     def __init__(self, client: httpx2.Client, address: str, index_name: str) -> None:
         self._client = client
+        self._address, self._name = address, index_name
         self._url = f"{address}/indexes/{quote(index_name, safe='')}"
 
     def _send(self, method: str, path: str, body: dict[str, Any] | None = None) -> httpx2.Response:
@@ -126,6 +130,23 @@ class PineconeConnector:
 
     def exists(self) -> bool:
         return self._send("GET", "").status_code != 404
+
+    def create(self) -> bool:
+        """Create the index and wait until it is ready. Returns False if it already exists."""
+        if self.exists():
+            return False
+        response = self._client.post(
+            f"{self._address}/indexes",
+            json={"name": self._name, "schema": SCHEMA, "deployment": DEPLOYMENT},
+            headers={"X-Pinecone-Api-Version": API_VERSION},
+        )
+        response.raise_for_status()
+        deadline = time.monotonic() + READY_SECONDS
+        while not self._send("GET", "").json().get("status", {}).get("ready"):
+            if time.monotonic() > deadline:
+                raise TimeoutError("the index was created but is not ready yet")
+            time.sleep(2)
+        return True
 
     async def upsert(self, namespace: str, records: Sequence[MemoryRecord]) -> None:
         path = f"/namespaces/{quote(namespace, safe='')}/documents/upsert"

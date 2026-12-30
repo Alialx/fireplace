@@ -18,7 +18,7 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 ## 3. Service connections
 
 - **Models:** added the Claude API as the default provider. OpenRouter had settings and a key check, which were removed in section 11.
-- **PostgreSQL:** `fireplace.setup` applies migrations once each, under a lock. Row-level security is on, because hosts such as Supabase can expose tables through a web API.
+- **PostgreSQL:** `fireplace.setup` applies migrations once each, under a lock. Row-level security is on, because some PostgreSQL hosts expose tables through a web API.
 - **Pinecone:** one index searches the same text by keyword (BM25) and by meaning, merged in a single request.
 - **Sprites:** called the HTTP API directly, because the official Python client can't fork a Sprite. The network allowlist is set before a Sprite first starts.
 - **GitHub:** the App signs in with its private key and gets a one-hour token limited to one repository. The client has no merge function.
@@ -51,11 +51,10 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - **More kinds of change:** the simulation now also covers type changes and a field moved into a nested object.
 - **Failure handling:** one failed attempt no longer ends the run, and reaching the spending limit stops it cleanly.
 - **`--local` and `--dry-run`** print the patch and open nothing.
-- **Agent image:** `deploy/agent.Dockerfile` packages the agent for a Fly.io Machine.
 
 ## 7. Running on Fly.io
 
-- **Private app:** the agent runs on a temporary Machine with no public address, which is removed when it finishes. Its keys are Fly secrets, and the GitHub key is written to a file when the Machine starts. The README has the steps.
+- **Private app:** the agent ran on a temporary Machine with no public address. Section 12 replaced this.
 - **Same change, same investigation:** a specification was identified by its full path, so a run on another computer would have opened a second pull request. It is now identified by provider and file name.
 - **Linters:** the Verifier also runs Ruff and mypy, if the repository has them and passed them before the patch. The Repair agent sees the same results.
 
@@ -64,6 +63,7 @@ What was built, in order, and why. The [project brief](PROJECT_BRIEF.md) describ
 - **Monitor:** `fireplace.monitor` registers a specification's address. A check downloads it, compares it with the last version, and queues a job if there is a breaking change. The new version and the job are saved together, so a crash can't lose a change.
 - **Safe downloads:** only `https` addresses on the public internet are allowed. The checked address is the one connected to, redirects are checked again, and size and time are limited.
 - **Worker:** runs one job at a time. It renews the job's lease from a separate thread, retries failures up to three times, and returns the job to the queue if it is stopped.
+- **Leftover workspaces:** a killed worker can't delete its Sprites. Each round, the worker first deletes workspaces older than an hour. Names must match exactly, because its token also reaches the gateway Sprite.
 - **Permission first:** a change is only reported until someone approves it with `monitor repair`, or turns on `auto-repair` for the repository.
 - **One pull request for each change:** before a repair, the worker looks for a pull request already opened for the same two versions, even if the branch has moved since.
 - **Fixes on the way:** a specification that mixed `200` and `default` as keys could not be saved. Mapping one API closed the graph edges of the repository's other APIs. A repair that stopped because the branch moved is now an error, so it is retried.
@@ -106,7 +106,7 @@ stateDiagram-v2
     succeeded --> [*]
 ```
 
-- After an error, the job waits 30 seconds before attempt 2 and 2 minutes before attempt 3. With an hourly Machine, it waits for the next run.
+- After an error, the job waits 30 seconds before attempt 2 and 2 minutes before attempt 3. With an hourly schedule, it waits for the next run.
 - If a worker dies, its lease runs out and another worker can claim the job. That counts as an attempt.
 - Each change has one key, so the same change is never queued as a second job.
 
@@ -118,10 +118,10 @@ stateDiagram-v2
 
 ## 10. Connectors for Claude, Pinecone and GitHub
 
-- **Gateway Sprite:** connectors only answer requests from inside a Sprite, so one permanent Sprite passes requests on to them. It never runs repository code, and all its other traffic is blocked at the start of each run.
-- **No keys needed:** Claude and Pinecone are called through the connectors when `FIREPLACE_GATEWAY_SPRITE` is set. Keys still work without it.
+- **Gateway Sprite:** connectors only answer requests from inside a Sprite, so one permanent Sprite passed requests on to them. In section 12, Fireplace moved into that Sprite.
+- **No keys needed:** Claude and Pinecone are called through the connectors. Keys still work without them.
 - **Workspaces are refused:** the connectors only accept Sprites whose name starts with `fireplace-gateway-`. Fireplace's own token can't create a Sprite with such a name.
-- **GitHub by choice:** the GitHub App stays the default, because it only reaches the repositories it is installed on. `FIREPLACE_GITHUB=connector` uses the connector, which can reach everything its account can. Fireplace then limits itself to listed repositories, to branches that start with `fireplace/`, and to the requests a pull request takes. It can't merge.
+- **GitHub by choice:** the GitHub App stays the default, because it only reaches the repositories it is installed on. Without an App, Fireplace uses the connector, which can reach everything its account can. Fireplace then limits itself to listed repositories, to branches that start with `fireplace/`, and to the requests a pull request takes. It can't merge.
 - **Fixes on the way:** a deleted Sprite counts toward the plan's limit for about 1.5 seconds longer, which could stop the next step of a repair. Fireplace now waits for its place. Brief failures of the Pinecone connector are retried, and the log names the service and status of a failed request.
 
 ## 11. Cleanup
@@ -130,14 +130,15 @@ Removed code and settings that nothing used:
 
 - **Agent runner:** an early design ran each role as a separate program in a Sprite. The Orchestrator calls the roles directly, so the runner and its `JobRequest` and `JobResult` messages are gone.
 - **Ranking merge:** Pinecone already merges the keyword and meaning rankings.
-- **Settings without a feature:** OpenRouter, the Docker runtime, pgvector, GitHub webhooks and Sentry. All but Sentry stay in the brief as planned.
+- **Settings without a feature:** OpenRouter, the Docker runtime, pgvector, GitHub webhooks and Sentry. OpenRouter and webhooks stay in the brief as planned.
 - **Packages:** the TypeScript grammar, the PostgreSQL connection pool and the Sentry client.
 
-## Differences from the brief
+## 12. A public example with eight APIs
 
-- Repair agents run one after another, not in parallel, to fit small Sprites plans.
-- The Orchestrator reads and compares code itself. Repository code only runs in Sprites.
-- Of the linters and type checkers, the Verifier only runs Ruff and mypy.
+- **[fireplace-example](https://github.com/Alialx/fireplace-example)** is a made-up bookshop. Its API descriptions are in `examples/bookshop_api/`.
+- **Real run from the Sprite:** a payments change was traced to six functions, and a seventh was found by search. Fireplace tried three repairs and rejected one, because it edited a test file. It opened [a pull request](https://github.com/Alialx/fireplace-example/pull/1), and the repository's own tests pass on it. The run took 112 seconds and cost about $0.008.
+- **Other APIs are left alone:** calls to a repository's other APIs were reported as "could not resolve" and searched as if they might be affected. Only addresses that are built at run time are now.
+- **Recordings** include the link to the pull request, and a pull request lists each function once.
 
 ## Checked against real services
 
@@ -165,37 +166,12 @@ Removed code and settings that nothing used:
 - Two APIs with the same path in one repository share a graph node.
 - A repair needs two Sprites at a time, and the gateway Sprite takes a third. The Fly.io trial allows three, so nothing else fits beside one repair.
 - With the GitHub connector, the limit to listed repositories is Fireplace's own check, not GitHub's.
-- The Pinecone connector can't create an index or delete a namespace.
-- The Docker runtime, pgvector memory, OpenRouter and GitHub webhooks are planned but not built.
+- The Pinecone connector can't delete a namespace. Fly.io says it can create an index, which setup now tries, but this is not tested yet.
+- OpenRouter and GitHub webhooks are planned but not built.
 
 ## To do
 
-### Credentials
-
-- [ ] Replace the Sprites token before 27 January 2027, when it expires. Keep it limited to names that start with `fireplace-`, and update `.env` and the Fly secret.
-- [x] Remove the Claude and Pinecone keys from the Fly secrets. The worker uses the connectors there.
-
-### Worker and scheduled monitoring
-
-- [ ] Start the hourly Machine on Fly.io. The worker has run there with `--once`, but nothing is scheduled yet.
-- [x] Let the worker open one real pull request.
-- [ ] Delete workspaces left behind by a worker that was killed.
-
-### Dashboard UI
-
-The public site is a read-only demo without sign-in. A visitor picks a ready-made repository and explores a recorded run. The site has no keys and no connection to the database, so it can't spend money or show private data.
-
-- [x] Export a real run of each example to `web/data/`.
-- [ ] Decide whether to show a rejected repair. Every repair in the two recordings passed, so the demo can't show the Verifier refusing one yet.
-- [ ] Repository picker, with a "Recorded from a real run" label and a link to the source.
-- [ ] Dependency Explorer: the integration graph, with the code behind each function.
-- [ ] Change Impact: pick an API change and see the affected code light up.
-- [ ] Repair History: compare the repairs that were tried, with their patches and checks.
-- [ ] Copy `public/` in `web/Dockerfile` if images are added.
-- [ ] Deploy to Fly.io and check the page on a phone.
-
-Later, only if people use Fireplace with their own repositories through the site:
-
+- [ ] Schedule the worker there every hour, and check that the Sprite stays awake until it finishes.
 - [ ] Add read endpoints to the API, which only has `/health`, and load only the part of a graph being viewed.
 - [ ] Sign in with GitHub, directly or through WorkOS. The same GitHub App can sign users in and be installed on their repositories, but those are two steps.
 - [ ] Check that an installation belongs to the signed-in user, because its ID can be faked. Record who may see which repository.

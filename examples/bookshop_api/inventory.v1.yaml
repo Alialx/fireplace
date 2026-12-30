@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Example Inventory API
+  version: 1.0.0
+servers:
+- url: https://inventory.example.com
+paths:
+  /stock/{isbn}:
+    get:
+      operationId: getStock
+      parameters:
+      - name: isbn
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - isbn
+                - quantity
+                - warehouse
+                properties:
+                  isbn:
+                    type: string
+                  quantity:
+                    type: integer
+                  warehouse:
+                    type: string

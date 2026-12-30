@@ -43,7 +43,7 @@ def check_github(settings: Settings) -> str:
     return (
         "can open pull requests in "
         + (", ".join(names) or "no repositories yet")
-        + (f" (by {settings.github})")
+        + (f" (by {settings.github_route})")
     )
 
 

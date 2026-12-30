@@ -1,8 +1,10 @@
+import asyncio
 import json
 import os
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -20,6 +22,7 @@ from fireplace.graph import store
 from fireplace.orchestrator import queue, worker
 from fireplace.orchestrator.queue import Job
 from fireplace.repair import Report
+from fireplace.runtime.sprites import SpritesRuntime
 from fireplace_agent import openapi
 
 live = pytest.mark.skipif(not os.getenv("FIREPLACE_LIVE_TESTS"), reason="uses the real database")
@@ -138,6 +141,38 @@ def test_the_lease_is_renewed_while_a_job_blocks(monkeypatch: pytest.MonkeyPatch
     log = Log(monkeypatch)
     with worker.lease(connect, JOB, every=0.01):
         assert log.renewed.wait(5)
+
+
+def test_only_old_workspaces_are_deleted() -> None:
+    now = datetime(2026, 12, 30, 12, tzinfo=UTC)
+    old, recent = now - timedelta(hours=2), now - timedelta(minutes=59)
+    leftovers = ["fireplace-0a1b2c3d", "fireplace-0a1b2c3d-r1", "fireplace-0a1b2c3d-v12"]
+    leftovers.append("fireplace-sim-0a1b2c3d")
+    kept = ["fireplace-gateway-main", "fireplace-gateway-0a1b2c3d", "fireplace-0a1b2c3d-main"]
+    sprites = [(name, old) for name in leftovers + kept] + [("fireplace-ffffffff", recent)]
+    deleted: list[str] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            deleted.append(request.url.path.rsplit("/", 1)[-1])
+            return httpx.Response(204)
+        listed = [
+            {"name": name, "created_at": created.isoformat().replace("+00:00", "Z")}
+            for name, created in sprites
+        ]
+        return httpx.Response(200, json={"sprites": listed})
+
+    runtime = SpritesRuntime("token", transport=httpx.MockTransport(respond))
+    assert asyncio.run(worker.delete_leftovers(runtime, now)) == leftovers
+    assert deleted == leftovers
+
+
+def test_a_failed_cleanup_does_not_stop_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def unavailable(*_: object) -> dict[str, datetime]:
+        raise httpx.ConnectError("no network")
+
+    monkeypatch.setattr(SpritesRuntime, "created", unavailable)
+    worker.clean_up(Settings(SPRITES_TOKEN="token"))
 
 
 @pytest.fixture

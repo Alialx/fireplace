@@ -18,7 +18,7 @@ class MemoryHit:
 
 
 class MemoryStore(Protocol):
-    """Hybrid keyword and semantic search. Implementations: Pinecone and pgvector."""
+    """Hybrid keyword and semantic search."""
 
     async def upsert(self, namespace: str, records: Sequence[MemoryRecord]) -> None:
         """Add or replace records in one namespace."""

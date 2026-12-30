@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Example Exchange Rates API
+  version: 1.0.0
+servers:
+- url: https://exchange.example.com
+paths:
+  /exchange-rates/{currency}:
+    get:
+      operationId: getExchangeRate
+      parameters:
+      - name: currency
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - currency
+                - rate
+                properties:
+                  currency:
+                    type: string
+                  rate:
+                    type: number

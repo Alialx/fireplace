@@ -9,8 +9,8 @@ from fireplace.config import Settings
 from fireplace.github.app import GitHub, GitHubApp
 from fireplace.github.connector import GitHubConnector
 from fireplace.memory import MemoryStore
-from fireplace.memory.pinecone_store import PineconeConnector, PineconeMemory
-from fireplace.runtime.gateway import Gateway
+from fireplace.memory.pinecone_store import PineconeConnector, PineconeMemory, create_index
+from fireplace.runtime.gateway import Gateway, inside_sprite
 
 
 class NotConfigured(Exception):
@@ -31,9 +31,7 @@ class Services:
 
     @cached_property
     def gateway(self) -> Gateway | None:
-        if not self._settings.gateway_sprite:
-            return None
-        return Gateway(require(self._settings.sprites_token), self._settings.gateway_sprite)
+        return Gateway() if inside_sprite() else None
 
     def _connector(self, provider: str) -> str | None:
         return self.gateway.connectors.get(provider) if self.gateway else None
@@ -55,9 +53,8 @@ class Services:
         )
 
     def github(self) -> GitHub:
-        """Chosen by a setting, because a connector reaches further than the App does."""
         settings = self._settings
-        if settings.github == "connector":
+        if settings.github_route == "connector":
             address = self._connector("github")
             allowed = settings.github_repositories.replace(",", " ").split()
             if not (address and self.gateway and allowed):
@@ -74,6 +71,15 @@ class Services:
         return PineconeMemory(
             require(self._settings.pinecone_api_key), self._settings.pinecone_index
         )
+
+    def create_index(self) -> bool:
+        """Returns False if the index already exists."""
+        address = self._connector("pinecone")
+        if address and self.gateway:
+            return PineconeConnector(
+                self.gateway.client, address, self._settings.pinecone_index
+            ).create()
+        return create_index(require(self._settings.pinecone_api_key), self._settings.pinecone_index)
 
     def index_exists(self) -> bool:
         address = self._connector("pinecone")

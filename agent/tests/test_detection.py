@@ -66,6 +66,17 @@ def test_dynamic_url_is_reported_as_unresolved(tmp_path: Path) -> None:
     assert [(u.symbol, u.line) for u in result.unresolved] == [("f", 2)]
 
 
+def test_calls_to_other_apis_are_left_out(tmp_path: Path) -> None:
+    lines = [
+        "def other(client): client.get(f'/shipments/{1}')",
+        "def other_host(client): client.get(f'{BASE}/shipments/{1}')",
+        "def unknown(client, kind): client.get(f'{BASE}/{kind}/{1}')",
+    ]
+    (tmp_path / "a.py").write_text("\n".join(lines), encoding="utf-8")
+    result = cartographer.map_repository(tmp_path, openapi.load(OLD), "demo")
+    assert [place.symbol for place in result.unresolved] == ["unknown"]
+
+
 @pytest.mark.skipif(
     not (os.getenv("OASDIFF_PATH") or shutil.which("oasdiff")), reason="needs oasdiff"
 )

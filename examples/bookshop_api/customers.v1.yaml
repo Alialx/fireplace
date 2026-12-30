@@ -1,0 +1,37 @@
+openapi: 3.0.3
+info:
+  title: Example Customers API
+  version: 1.0.0
+servers:
+- url: https://customers.example.com
+paths:
+  /customers/{customer_id}:
+    get:
+      operationId: getCustomer
+      parameters:
+      - name: customer_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - full_name
+                - email
+                - country
+                properties:
+                  id:
+                    type: string
+                  full_name:
+                    type: string
+                  email:
+                    type: string
+                  country:
+                    type: string

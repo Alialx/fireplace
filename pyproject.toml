@@ -28,6 +28,7 @@ addopts = "--import-mode=importlib"
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["agent/tests/languages"]  # written in many styles on purpose
 src = ["backend/src", "agent/src", "examples/demo_consumer/src"]
 
 [tool.ruff.lint]

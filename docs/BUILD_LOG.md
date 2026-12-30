@@ -148,6 +148,31 @@ Removed code and settings that nothing used:
 - **Live pages:** with `FIREPLACE_API_URL` set, the dashboard reads the API at most once a minute, and keeps the last page that worked if the API is down. Without it, or before the first saved run, it shows the recordings. Only the API that changed is live: the bookshop's other maps stay recorded.
 - **CI:** GitHub Actions checks every pull request with Ruff, mypy, all tests that need no paid service, including the database ones, and a build of the dashboard.
 
+## 14. Detection in eight languages
+
+Several ways to find the affected functions were compared on small projects in Python, TypeScript, JavaScript, Go, Java, C#, Ruby and PHP. Sets A and B were written separately, by a Claude agent that did not see the detectors. A case is right when exactly the expected functions are found.
+
+| Approach | Set A, 40 cases | Set B, 32 cases |
+| --- | --- | --- |
+| Python-only parser, as before | 0 | 0 |
+| Text search | 14 | 5 |
+| Rules for all languages | 20 | 11 |
+| Model alone | 32 | not run |
+| **Parser for structure, model for meaning** | **37** | **24** |
+
+- **These are first scores.** Later fixes, made after seeing the mistakes, bring the chosen approach to 39 of 40 and 29 of 32. Expect new code to be closer to the first scores.
+- **One set of rules:** the parsers name the same things alike, so a new language needs its file endings, its parser and a test project.
+- **The model** is Claude Haiku 5.5. It cost about $0.001 to $0.002 for each of these projects.
+- **JavaScript was considered** and not needed. The same parsers gave the same result from Node.js in 71 of 72 files, and the last one differed by parser version. The TypeScript compiler found the same calls as matching by name.
+- **Only Python is repaired.** Other languages are reported, because simulating a new API and checking a repair need tools for each language.
+
+## 15. Shorter pull requests
+
+- **One sentence from the agent:** a real pull request said that a test was kept "because you asked for it", which was the agent talking about its own instructions. Now only its first sentence about the code is used. Fireplace writes everything else itself.
+- **Why this fix:** the pull request says what decided the choice, such as working with both API versions or changing fewer lines. This replaces the list of strategies and the "When to merge" line from section 6. A fix that only works with the new API still says that the API has to change first.
+- **Fewest lines win:** among fixes that are equally safe to merge, the one that changes the fewest lines is chosen. Before, it was the shortest patch in characters.
+- **Tests:** the pull request says how many passed and which files they are in.
+
 ## Checked against real services
 
 - A removed response field was traced to the function that reads it and to that function's caller. Two unaffected functions were left out.
@@ -164,10 +189,17 @@ Removed code and settings that nothing used:
 - On Fly.io, the worker repaired the demo repository after approval and opened a pull request, with Claude, Pinecone and GitHub all reached through connectors. It took about a minute and cost about $0.002.
 - A repair started by a Fly.io automation ran for 81 seconds with nobody connected. The Sprite stayed awake until it finished.
 - A repair was killed while it worked and left two Sprites behind. The cleanup kept them while they were new, deleted both when told two hours had passed, and left the gateway Sprite alone.
+- With the new detection, a full local repair of the orders example linked all four affected functions directly, including the one whose URL is built at run time, which used to need the code search. Both strategies passed every check and also work with the old API. It took 131 seconds and cost $0.0067, of which detection was $0.0005. No Sprite was left behind.
+- That run used a folder checked out on Windows, and its patch showed every line as changed, because the agent replaced CRLF with LF. Files now keep their own line endings. In a second run, the selected patch added 25 lines and removed 3, and both strategies passed again.
+- With the new detection, a repair of the demo repository opened a pull request and saved its run in the database. Both strategies passed, and it took 95 seconds and cost $0.003. It was started from a computer, with the GitHub App.
+- TypeScript and Go were checked with the real specification comparison and model, but without the database.
 
 ## Known limits
 
-- Detection reads Python only. Simulation needs `uv`, `pytest`, and `httpx` or `requests`.
+- Only Python can be repaired. Simulation needs `uv`, `pytest`, and `httpx` or `requests`.
+- Detection can miss code or report too much. A known miss is a required field of a typed model: when it goes, loading the model fails, even for callers that never read the field.
+- Calls are matched by name, helped by declared types. Two methods with the same name can be confused.
+- The model reads up to three batches of 60,000 characters. In a larger repository, Fireplace says how many files were left out.
 - Only changes to JSON response bodies are simulated.
 - When one field is removed and another of the same type is added, the simulation assumes a rename and carries the value over. Reviewers should confirm that this is true.
 - The public dashboard is a demo that shows only the recordings. It has no sign-in and is not connected to the API. To use Fireplace on their own code, people set it up in their own Fly.io account.

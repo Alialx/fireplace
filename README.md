@@ -18,6 +18,15 @@ Connect a repository, Fireplace maps which code depends on which APIs, watch tho
 
 If no fix passes, Fireplace reports the failure and opens no pull request.
 
+### Languages
+
+| | Finds affected code | Repairs it |
+| --- | --- | --- |
+| Python | Yes | Yes |
+| TypeScript, JavaScript, Go, Java, C#, Ruby, PHP | Yes | Not yet, only reports it |
+
+A parser finds the functions and which of them call each other. Claude then reads the files that mention the API and says what each function requests and reads, and Fireplace drops any answer that the code doesn't support. Without Claude, or when the spending limit is reached, fixed rules do this part less accurately. Treat the result as a strong lead, not as proof that nothing else is affected.
+
 Agents run in [Fly.io Sprites](https://docs.fly.io/sprites), and [Pinecone](https://docs.pinecone.io) provides hybrid search over past knowledge. PostgreSQL stores the graph and history, inside the same Sprite as Fireplace.
 
 The [project brief](docs/PROJECT_BRIEF.md) covers the architecture, security model and dependencies in depth.
@@ -76,6 +85,8 @@ The GitHub connector can reach every repository of the account that set it up. F
 
 Deleting the Sprite deletes the database with it. Lessons from past repairs stay in Pinecone.
 
+After updating Fireplace with `git pull`, run `uv sync` and `uv run python -m fireplace.setup` again. An update can add packages and database tables, and a repair may fail without them.
+
 ## Development
 
 Python 3.12 or later, [uv](https://docs.astral.sh/uv/), Node.js and [pnpm](https://pnpm.io).
@@ -110,6 +121,8 @@ These need [oasdiff](https://github.com/oasdiff/oasdiff), which the setup script
 uv run python -m fireplace.detect examples/demo_consumer examples/demo_api/openapi.v1.yaml examples/demo_api/openapi.v2.yaml --simulate
 ```
 
+Add `--agent` to let Claude read the code too, which `repair` and the worker always do when an API change breaks something. It uses the spending limits set in `.env`.
+
 To repair the harder example, which has three breaking changes and a URL built at run time, and print the patch:
 
 ```sh
@@ -130,7 +143,7 @@ uv run python -m fireplace.orchestrator.worker --once
 uv run python -m fireplace.monitor list
 ```
 
-The worker deletes workspaces that a stopped run left behind, checks what is due, then runs the queued jobs. Without `--once` it keeps running. A breaking change is only reported, until you ask for repairs:
+The worker deletes workspaces that a stopped run left behind, checks what is due, then runs the queued jobs. Without `--once` it keeps running. A breaking change is only reported, until you ask for repairs. Finding the affected code uses the Claude API too, for less than a cent in a small repository:
 
 ```sh
 uv run python -m fireplace.monitor repair OWNER/NAME           # this time

@@ -174,6 +174,7 @@ Several ways to find the affected functions were compared on small projects in P
 - **Installing** never runs the packages' install scripts, and a workspace can only reach the npm registry.
 - **Shared clients:** the first real repair failed, because every fix changed the file that makes the request, and only files that read a changed field were allowed. A repair may now also change the files that make the changed request, and files with only types that the affected code imports. This applies to Python too.
 - **Fairer lessons:** a patch rejected by a review rule is no longer saved as a failed strategy, because the rule says nothing about the strategy.
+- **Dashboard:** it now shows a Python and a TypeScript repository, `fireplace-demo` and `fireplace-demo-ts`, each with its language, in place of the bookshop and the local orders example. Runs now also record how many tests a repository has, because inline tests, as in Vitest and Jest, are not separate functions on the map.
 
 ## Checked against real services
 
@@ -196,6 +197,7 @@ Several ways to find the affected functions were compared on small projects in P
 - With the new detection, a repair of the demo repository opened a pull request and saved its run in the database. Both strategies passed, and it took 95 seconds and cost $0.003. It was started from a computer, with the GitHub App.
 - TypeScript and Go were checked with the real specification comparison and model, but without the database.
 - The TypeScript orders example was repaired: both strategies passed the tests, the new API format and the type checker, for $0.0052. A JavaScript project with axios, Jest and pnpm was too, for $0.0047. The Python example still passed afterwards. None of these runs opened a pull request.
+- A repair of a TypeScript repository on GitHub opened a pull request that changes one file and works with both API versions. Its 5 tests and the type checker also passed in a separate copy of the branch. It cost $0.0039. The gateway Sprite repaired the same project too, without opening a pull request.
 
 ## Known limits
 
@@ -208,7 +210,7 @@ Several ways to find the affected functions were compared on small projects in P
 - Only changes to JSON response bodies are simulated.
 - When one field is removed and another of the same type is added, the simulation assumes a rename and carries the value over. Reviewers should confirm that this is true.
 - The public dashboard is a demo that shows only the recordings. It has no sign-in and is not connected to the API. To use Fireplace on their own code, people set it up in their own Fly.io account.
-- The dashboard has two fixed repositories, and only the bookshop can show live data.
+- The dashboard has two fixed repositories, `fireplace-demo` and `fireplace-demo-ts`, and shows one API for each.
 - Two specifications with the same provider and file name in one repository are treated as one API.
 - If an API changes twice before the first repair is merged, each change gets its own pull request.
 - Two APIs with the same path in one repository share a graph node.

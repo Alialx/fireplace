@@ -67,4 +67,4 @@ Repairs use the Claude API, within the spending limits set in `.env`.
 
 ## Live dashboard
 
-The dashboard shows recorded runs. To show live data for the bookshop example, list it in `FIREPLACE_PUBLIC_REPOSITORIES` in `.env`, and start the dashboard with `FIREPLACE_API_URL=http://127.0.0.1:8000`. The API has no login, so anyone who can reach it can read the code of the repositories listed there.
+The dashboard shows recorded runs. To show live data for its two repositories, `fireplace-demo` (Python) and `fireplace-demo-ts` (TypeScript), list them in `FIREPLACE_PUBLIC_REPOSITORIES` in `.env`, and start the dashboard with `FIREPLACE_API_URL=http://127.0.0.1:8000`. The API has no login, so anyone who can reach it can read the code of the repositories listed there.

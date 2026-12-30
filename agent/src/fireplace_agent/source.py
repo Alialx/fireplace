@@ -143,6 +143,10 @@ def _parser(suffix: str) -> Parser:
     return Parser(Language(LANGUAGES[suffix][1]()))
 
 
+def parse(suffix: str, source: bytes) -> Node:
+    return _parser(suffix).parse(source).root_node
+
+
 def text(node: Node | None) -> str:
     return node.text.decode("utf-8", "replace") if node and node.text else ""
 
@@ -164,6 +168,8 @@ def _callee(node: Node) -> tuple[str, Node | None]:
             break
     else:
         target = next((c for c in node.named_children if "argument" not in c.type), None)
+    if target is not None and target.type == "await_expression":
+        target = target.named_children[0]  # how `await client.get<Order>(url)` is parsed
     on = next(
         (n for p in ("object", "receiver", "scope") if (n := node.child_by_field_name(p))), None
     )
@@ -554,9 +560,7 @@ def _returned_url(node: Node, reader: _File) -> str | None:
 
 
 def read(root: Path) -> Code:
-    trees = [
-        (path, _parser(f.suffix).parse(f.read_bytes()).root_node) for path, f in source_files(root)
-    ]
+    trees = [(path, parse(f.suffix, f.read_bytes())) for path, f in source_files(root)]
     shared: dict[str, set[str]] = {}
     own = {}
     for path, tree in trees:

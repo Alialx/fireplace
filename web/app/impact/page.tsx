@@ -2,17 +2,22 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ImpactView } from "@/components/impact";
 import { PageHeader } from "@/components/page-header";
-import { REPOSITORY_MAPS } from "@/lib/recordings";
+import { latestRun } from "@/lib/live";
+import { repositoryMaps } from "@/lib/recordings";
 import "../map.css";
 
 export const metadata: Metadata = { title: "Change Impact – Fireplace" };
 
-export default function ChangeImpact() {
+/** How often, in seconds, the page may read the API again. */
+export const revalidate = 60;
+
+export default async function ChangeImpact() {
+  const run = await latestRun();
   return (
     <div className="page">
       <PageHeader title="Change Impact" />
       <Suspense>
-        <ImpactView maps={REPOSITORY_MAPS.map((repository) => repository.maps[0])} />
+        <ImpactView maps={repositoryMaps(run).map((repository) => repository.maps[0])} />
       </Suspense>
     </div>
   );

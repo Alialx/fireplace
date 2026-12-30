@@ -103,6 +103,10 @@
 .stats .maybe dd { color: #7a5000; }
 .stats .good { background: #dcf3e8; }
 .stats .good dd { color: #126b49; }
+@media (max-width: 500px) {
+  .stats div { padding: .5rem .45rem; }
+  .stats dd { font-size: 1.1rem; }
+}
 .risks, .chips { margin: .4rem 0; padding: 0; list-style: none; }
 .risks strong { color: #b01c33; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }

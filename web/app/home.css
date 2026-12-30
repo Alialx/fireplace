@@ -46,6 +46,9 @@
 .light { animation: twinkle 2.8s ease-in-out infinite; }
 .sprite > path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
 .home .sprite text { fill: #1d1b3b; font-size: 33px; font-weight: 700; }
+.home .sprite.warn text { font-size: 26px; }
+.home .sprite.warn > path { fill: #fff5d9; stroke: #96650a; }
+.home .warning { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sprite:focus { outline: none; }
 .sprite:is(:hover, :focus-visible) > path { fill: #ece8fb; }
 .sprite:focus-visible > path { stroke: #ffb648; stroke-width: 8; }
@@ -70,10 +73,10 @@
 :where(.home) .tag path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
 .home .tag text { fill: #1d1b3b; font-size: 31px; font-weight: 700; }
 .home .tag .about { font-size: 19px; font-weight: 500; }
-.present:is(:hover, :focus-visible, .open) .lid { transform: translate(-62px, 4px) rotate(-48deg); }
-.present:is(:hover, :focus-visible, .open) :is(.shine, .spark) { opacity: 1; }
-.present:is(:hover, :focus-visible, .open) .spark { animation: twinkle 1.6s ease-in-out infinite; }
-.present:is(:hover, :focus-visible, .open) .tag { opacity: 1; transform: translateY(0) scale(var(--size, 1)); }
+.present:where(:not(.closed)):is(:hover, :focus-visible, .open) .lid { transform: translate(-62px, 4px) rotate(-48deg); }
+.present:where(:not(.closed)):is(:hover, :focus-visible, .open) :is(.shine, .spark) { opacity: 1; }
+.present:where(:not(.closed)):is(:hover, :focus-visible, .open) .spark { animation: twinkle 1.6s ease-in-out infinite; }
+.present:where(:not(.closed)):is(:hover, :focus-visible, .open) .tag { opacity: 1; transform: translateY(0) scale(var(--size, 1)); }
 
 .label { opacity: 0; transition: opacity .15s; }
 .label path { fill: #fffaf2; stroke: #1d1b3b; stroke-width: 5; stroke-linejoin: round; }
@@ -120,6 +123,7 @@
   .home *, .home .stocking .swing, .home .present .spark { animation: none; transition: none; }
 }
 @media (hover: none), (max-width: 40rem) {
+  .home .warning { position: static; width: auto; height: auto; min-height: 1.5rem; margin-top: .6rem; clip-path: none; color: #7a5000; font-weight: 600; }
   .views { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
   .views a { display: block; padding: .7rem 1rem; border: 2px solid currentColor; border-radius: .8rem; font-family: var(--font-heading); font-weight: 700; text-decoration: none; }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import { REPOSITORIES, VIEWS } from "@/components/choices";
 import { FlameDrawing } from "@/components/flame";
 
@@ -46,15 +46,34 @@ const offset = (index: number, seconds: number) => ({ animationDelay: `${-((inde
 /** The drawing, then its children, then plain links to the pages for phones. */
 export function FireplaceDoodle({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState<string>();
+  const [closed, setClosed] = useState<string>(); // stays shut while the mouse is still on it
+  const [warning, setWarning] = useState(false);
 
   useEffect(() => {
     const name = new URLSearchParams(window.location.search).get("repo");
     if (name && REPOSITORIES.includes(name)) setSelected(name);
   }, []);
 
-  function select(name: string) {
-    setSelected(name);
-    window.history.replaceState(null, "", `?repo=${name}`); // kept when the visitor comes back
+  useEffect(() => {
+    if (!warning) return;
+    const timer = setTimeout(() => setWarning(false), 4000);
+    return () => clearTimeout(timer);
+  }, [warning]);
+
+  /** The agents are shown at work on a repository, so one has to be selected. */
+  function needsRepository(event: MouseEvent) {
+    if (selected) return;
+    event.preventDefault();
+    setWarning(true);
+  }
+
+  /** Selects the repository, or unselects it when it was selected already. */
+  function toggle(name: string) {
+    const unselect = name === selected;
+    setSelected(unselect ? undefined : name);
+    setClosed(unselect ? name : undefined);
+    setWarning(false);
+    window.history.replaceState(null, "", unselect ? "/" : `?repo=${name}`); // kept when the visitor comes back
   }
 
   const link = (href: string) => (selected ? `${href}?repo=${selected}` : href);
@@ -149,10 +168,10 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
                 </g>
               </Link>
             ))}
-            <Link href={link("/agents")} aria-label="Meet the agents" className="sprite">
+            <Link href={link("/agents")} aria-label="Meet the agents" className={warning ? "sprite warn" : "sprite"} onClick={needsRepository}>
               <rect x="880" y="162" width="286" height="284" fill="transparent" />
               <path d="M886,166 L1160,162 C1168,186 1167,212 1161,234 L1030,236 L1012,262 L1000,237 L887,238 C880,214 879,190 886,166Z" />
-              <text x="1023" y="211">Meet the agents</text>
+              <text x="1023" y="211">{warning ? "Open a present first!" : "Meet the agents"}</text>
               <g transform="translate(926,268) scale(2.35)">
                 <FlameDrawing kind="hello" />
               </g>
@@ -162,17 +181,19 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
               return (
                 <g
                   key={name}
-                  className={selected === name ? "present open" : "present"}
+                  className={`present ${selected === name ? "open" : closed === name ? "closed" : ""}`}
                   transform={`translate(${x},${y})`}
                   role="button"
                   tabIndex={0}
                   aria-pressed={selected === name}
                   aria-label={`Select the repository ${name}`}
-                  onClick={() => select(name)}
+                  onClick={() => toggle(name)}
+                  onPointerLeave={() => setClosed(undefined)}
+                  onBlur={() => setClosed(undefined)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
                     event.preventDefault();
-                    select(name);
+                    toggle(name);
                   }}
                 >
                   <path className="target" d="M-6,-44 L156,-44 L156,96 L106,118 L-2,102Z" />
@@ -221,8 +242,9 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
             <Link href={link(view.href)}>{view.name}</Link>
           </li>
         ))}
-        <li><Link href={link("/agents")}>Meet the Agents</Link></li>
+        <li><Link href={link("/agents")} onClick={needsRepository}>Meet the Agents</Link></li>
       </ul>
+      <p className="warning" role="status">{warning && "Open a present to select a repository first."}</p>
     </>
   );
 }

@@ -225,7 +225,9 @@ def test_the_reason_for_a_choice_is_the_one_that_decided_it() -> None:
     assert "1 fewer than" in _why([both, large], both)
     assert "as few as" in _why([both, both, tried("e", "+1\n+2", 0, True)], both)
     alone = _why([both, new_only], both)
-    assert "others that passed only work with the new one" in alone and "fewer" not in alone
+    assert "the other that passed only works with the new one" in alone and "fewer" not in alone
+    several = _why([both, new_only, tried("f", "+1", 0)], both)
+    assert "the others that passed only work with the new one" in several
     assert _why([both, failed], both).startswith("It is the only one of 2 fixes that passed.")
     assert "the API has to change first" in _why([new_only], new_only)
 
@@ -293,11 +295,12 @@ def test_an_exported_run_is_complete_json() -> None:
     good, bad = tried("good", "patch", 0, True), tried("bad", "patch", 1)
     output = "FAILED tests/test_app.py::test_a - KeyError: 'name'\n1 failed, 2 passed\n"
     run = Run("app", "demo", "abc", "claude-haiku-5-5", 0.0012345678, 61.4)
-    simulation = Simulation("breaks", output)
+    simulation = Simulation("breaks", output, 3)
     data = json.loads(json.dumps(snapshot(run, found, [], {}, [], simulation, [good, bad], good)))
     ids = {node["id"] for node in data["graph"]["nodes"]}
     assert {data["graph"]["edges"][0][end] for end in ("source", "target")} == ids
     assert data["changes"][0]["affected"] == [{"function": "src/app.py::f", "confidence": 0.9}]
+    assert data["simulation"]["total_tests"] == 3
     assert data["simulation"]["failed_tests"] == ["tests/test_app.py::test_a"]
     assert [(r["selected"], r["passed"]) for r in data["repairs"]] == [(True, True), (False, False)]
 

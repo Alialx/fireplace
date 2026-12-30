@@ -98,6 +98,7 @@ def snapshot(
         "simulation": {
             "outcome": simulation.outcome,
             "failed_tests": failed_tests(simulation.output),
+            "total_tests": simulation.tests,
         },
         "lessons": [hit.record.text for hit in lessons],
         "repairs": [

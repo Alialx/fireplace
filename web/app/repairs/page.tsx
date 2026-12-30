@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { RepairsView } from "@/components/repairs";
-import { latestRun } from "@/lib/live";
+import { latestRuns } from "@/lib/live";
 import { repairRuns } from "@/lib/recordings";
 import "../map.css";
 
@@ -12,12 +12,12 @@ export const metadata: Metadata = { title: "Repair History – Fireplace" };
 export const revalidate = 60;
 
 export default async function RepairHistory() {
-  const run = await latestRun();
+  const runs = await latestRuns();
   return (
     <div className="page">
       <PageHeader title="Repair History" />
       <Suspense>
-        <RepairsView runs={repairRuns(run)} />
+        <RepairsView runs={repairRuns(runs)} />
       </Suspense>
     </div>
   );

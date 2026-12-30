@@ -132,7 +132,7 @@ export function AgentsView({ repositories, runs }: { repositories: Repository[];
 
 /** What an agent did in the recorded run. */
 function Example({ id, repository, run }: { id: AgentId; repository: Repository; run: RepairRun }): ReactNode {
-  const [map] = repository.maps; // of the API that changed
+  const { map } = repository;
   const chosen = run.repairs.find((repair) => repair.status === "chosen");
   const rejected = run.repairs.filter((repair) => repair.status === "rejected");
   const searched = map.items.filter((item) => item.bySearch);
@@ -149,7 +149,7 @@ function Example({ id, repository, run }: { id: AgentId; repository: Repository;
       return (
         <p>
           It read {count(repository.functions, "function")} and linked{" "}
-          {map.items.filter((item) => item.kind === "function" && item.linked).length} of them to the {map.api ? `${map.api} API, which changed` : "API that changed"}.
+          {map.items.filter((item) => item.kind === "function" && item.linked).length} of them to the {map.api} API, which changed.
         </p>
       );
     case "sentinel":

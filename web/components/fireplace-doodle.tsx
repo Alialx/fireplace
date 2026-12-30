@@ -51,7 +51,7 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const name = new URLSearchParams(window.location.search).get("repo");
-    if (name && REPOSITORIES.includes(name)) setSelected(name);
+    if (name && REPOSITORIES.some((each) => each.name === name)) setSelected(name);
   }, []);
 
   useEffect(() => {
@@ -176,7 +176,7 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
                 <FlameDrawing kind="hello" />
               </g>
             </Link>
-            {REPOSITORIES.map((name, index) => {
+            {REPOSITORIES.map(({ name, language }, index) => {
               const { x, y, tag } = PRESENTS[index];
               return (
                 <g
@@ -186,7 +186,7 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
                   role="button"
                   tabIndex={0}
                   aria-pressed={selected === name}
-                  aria-label={`Select the repository ${name}`}
+                  aria-label={`Select the ${language} repository ${name}`}
                   onClick={() => toggle(name)}
                   onPointerLeave={() => setClosed(undefined)}
                   onBlur={() => setClosed(undefined)}
@@ -213,7 +213,7 @@ export function FireplaceDoodle({ children }: { children: ReactNode }) {
                       <path d="M-150,-36 L148,-38 C155,-12 154,14 149,36 L16,37 L0,52 L-16,37 L-149,38 C-156,12 -155,-12 -150,-36Z" />
                       <text y="-2">{name}</text>
                       <text y="23" className="about">
-                        {selected === name ? "Selected" : "Select this repository"}
+                        {selected === name ? `${language} · Selected` : `${language} repository`}
                       </text>
                     </g>
                   </g>

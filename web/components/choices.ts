@@ -6,4 +6,7 @@ export const VIEWS = [
 ];
 
 /** The recorded runs in `data/`, in the order of the presents. */
-export const REPOSITORIES = ["fireplace-example", "orders_consumer"];
+export const REPOSITORIES = [
+  { name: "fireplace-demo", language: "Python" },
+  { name: "fireplace-demo-ts", language: "TypeScript" },
+];

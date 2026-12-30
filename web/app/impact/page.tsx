@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ImpactView } from "@/components/impact";
 import { PageHeader } from "@/components/page-header";
-import { latestRun } from "@/lib/live";
+import { latestRuns } from "@/lib/live";
 import { repositoryMaps } from "@/lib/recordings";
 import "../map.css";
 
@@ -12,12 +12,12 @@ export const metadata: Metadata = { title: "Change Impact – Fireplace" };
 export const revalidate = 60;
 
 export default async function ChangeImpact() {
-  const run = await latestRun();
+  const runs = await latestRuns();
   return (
     <div className="page">
       <PageHeader title="Change Impact" />
       <Suspense>
-        <ImpactView maps={repositoryMaps(run).map((repository) => repository.maps[0])} />
+        <ImpactView maps={repositoryMaps(runs).map((repository) => repository.map)} />
       </Suspense>
     </div>
   );

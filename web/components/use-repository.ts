@@ -6,5 +6,5 @@ import { REPOSITORIES } from "@/components/choices";
 /** The repository chosen on the home page, or the first one. */
 export function useRepository(): string {
   const name = useSearchParams().get("repo");
-  return name && REPOSITORIES.includes(name) ? name : REPOSITORIES[0];
+  return REPOSITORIES.find((each) => each.name === name)?.name ?? REPOSITORIES[0].name;
 }

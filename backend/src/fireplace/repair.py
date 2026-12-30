@@ -97,6 +97,7 @@ class Tried:
 class Simulation:
     outcome: Outcome = "inconclusive"
     output: str = ""
+    tests: int = 0  # how many the repository has
 
 
 def unpack(archive: bytes, target: Path) -> Path:
@@ -178,7 +179,7 @@ async def try_strategies(
         broken = await run_tests(runtime, base, toolchain, new_contract=True)
         outcome = judge(baseline, broken)
         print(f"simulated {outcome}")
-        simulation = Simulation(outcome, broken.stdout)
+        simulation = Simulation(outcome, broken.stdout, toolchain.passed_count(baseline))
         if outcome != "breaks":
             return simulation, tried
         linters = await passing_linters(runtime, base, toolchain)
@@ -303,7 +304,9 @@ def _why(tried: Sequence[Tried], chosen: Tried) -> str:
     if chosen.works_with_old:
         text = "It works with both the old and the new API"
         if passing and not rivals:
-            text += ", and the others that passed only work with the new one"
+            one = len(passing) == 1
+            text += f", and the {'other' if one else 'others'} that passed only"
+            text += f" {'works' if one else 'work'} with the new one"
     else:
         text = "It only works with the new API, so the API has to change first"
     if rivals:

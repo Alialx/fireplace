@@ -164,14 +164,16 @@ Several ways to find the affected functions were compared on small projects in P
 - **One set of rules:** the parsers name the same things alike, so a new language needs its file endings, its parser and a test project.
 - **The model** is Claude Haiku 5.5. It cost about $0.001 to $0.002 for each of these projects.
 - **JavaScript was considered** and not needed. The same parsers gave the same result from Node.js in 71 of 72 files, and the last one differed by parser version. The TypeScript compiler found the same calls as matching by name.
-- **Only Python is repaired.** Other languages are reported, because simulating a new API and checking a repair need tools for each language.
+- **Only Python was repaired** at this point. Section 16 adds TypeScript and JavaScript.
 
-## 15. Shorter pull requests
+## 15. Repairs in TypeScript and JavaScript
 
-- **One sentence from the agent:** a real pull request said that a test was kept "because you asked for it", which was the agent talking about its own instructions. Now only its first sentence about the code is used. Fireplace writes everything else itself.
-- **Why this fix:** the pull request says what decided the choice, such as working with both API versions or changing fewer lines. This replaces the list of strategies and the "When to merge" line from section 6. A fix that only works with the new API still says that the API has to change first.
-- **Fewest lines win:** among fixes that are equally safe to merge, the one that changes the fewest lines is chosen. Before, it was the shortest patch in characters.
-- **Tests:** the pull request says how many passed and which files they are in.
+- **One repair process:** what differs between languages is in `orchestrator/toolchains.py`: how to install and test, which files a repair may change, and what counts as a deleted, skipped or weakened test. Everything else is shared.
+- **Simulation:** tests fake responses in many ways, such as a stubbed `fetch`, a mocked axios or a client passed in. Instead of replacing each, Fireplace copies the code and wraps the requests it makes, so the response arrives in the new format whichever way it was faked. Line numbers stay the same and the repository itself is not changed.
+- **Checked against** `fetch`, axios, ky and an own client class, faked with Vitest, Jest, MSW and axios-mock-adapter, in 33 tests. A test also checks that this simulator and the Python one change data alike.
+- **Installing** never runs the packages' install scripts, and a workspace can only reach the npm registry.
+- **Shared clients:** the first real repair failed, because every fix changed the file that makes the request, and only files that read a changed field were allowed. A repair may now also change the files that make the changed request, and files with only types that the affected code imports. This applies to Python too.
+- **Fairer lessons:** a patch rejected by a review rule is no longer saved as a failed strategy, because the rule says nothing about the strategy.
 
 ## Checked against real services
 
@@ -193,10 +195,13 @@ Several ways to find the affected functions were compared on small projects in P
 - That run used a folder checked out on Windows, and its patch showed every line as changed, because the agent replaced CRLF with LF. Files now keep their own line endings. In a second run, the selected patch added 25 lines and removed 3, and both strategies passed again.
 - With the new detection, a repair of the demo repository opened a pull request and saved its run in the database. Both strategies passed, and it took 95 seconds and cost $0.003. It was started from a computer, with the GitHub App.
 - TypeScript and Go were checked with the real specification comparison and model, but without the database.
+- The TypeScript orders example was repaired: both strategies passed the tests, the new API format and the type checker, for $0.0052. A JavaScript project with axios, Jest and pnpm was too, for $0.0047. The Python example still passed afterwards. None of these runs opened a pull request.
 
 ## Known limits
 
-- Only Python can be repaired. Simulation needs `uv`, `pytest`, and `httpx` or `requests`.
+- Only Python, TypeScript and JavaScript can be repaired. Python needs `uv`, `pytest`, and `httpx` or `requests`. The others need a lock file of `npm` or `pnpm`, Vitest or Jest, and a single package. Yarn, Bun and workspaces are only reported.
+- Packages that need an install script, or a download from somewhere other than the npm registry, may not work in a workspace.
+- In TypeScript and JavaScript, a request is recognised by the name of the call, such as `fetch` or `get`. A client with other names, such as one generated from the specification, is not simulated unless its own code in the repository makes the request.
 - Detection can miss code or report too much. A known miss is a required field of a typed model: when it goes, loading the model fails, even for callers that never read the field.
 - Calls are matched by name, helped by declared types. Two methods with the same name can be confused.
 - The model reads up to three batches of 60,000 characters. In a larger repository, Fireplace says how many files were left out.

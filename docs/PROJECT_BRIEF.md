@@ -90,7 +90,7 @@ Sentinel sees only what a specification declares. Changes in behaviour that leav
 
 ### Simulator
 
-Compares the old and new contracts, identifies incompatible request and response structures, and generates regression scenarios. It serves a mock of the new contract and runs the existing integration against it, which separates changes that really break the code from those that only might.
+Compares the old and new contracts, identifies incompatible request and response structures, and generates regression scenarios. The repository's own tests then run with every API response converted to the new format, by a pytest plugin for Python and in an adjusted copy of the code for TypeScript and JavaScript. This separates changes that really break the code from those that only might.
 
 ### Researcher
 

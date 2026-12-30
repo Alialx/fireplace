@@ -1,0 +1,594 @@
+[
+ {
+  "language": "python",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "labels.py::tracking_label",
+   "labels.py::label_text"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "courier.py::recipient_name"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "labels.py::is_delivered"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "courier.py::shipping_quote"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "courier.py::create_shipment",
+   "labels.py::send_gift"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "courier.py::cancel_shipment"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "python",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "courier.py::fetch_shipment",
+   "courier.py::recipient_name",
+   "labels.py::tracking_label",
+   "labels.py::label_text",
+   "labels.py::is_delivered"
+  ]
+ },
+ {
+  "language": "python",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "src/labels.ts::trackingLabel",
+   "src/labels.ts::labelText"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "src/courier.ts::recipientName"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "src/labels.ts::isDelivered"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "src/courier.ts::shippingQuote"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "src/courier.ts::createShipment",
+   "src/labels.ts::sendGift"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/courier.ts::cancelShipment"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/courier.ts::fetchShipment",
+   "src/courier.ts::recipientName",
+   "src/labels.ts::trackingLabel",
+   "src/labels.ts::labelText",
+   "src/labels.ts::isDelivered"
+  ]
+ },
+ {
+  "language": "typescript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "src/labels.js::trackingLabel",
+   "src/labels.js::labelText"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "src/courier.js::recipientName"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "src/labels.js::isDelivered"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "src/courier.js::shippingQuote"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "src/courier.js::createShipment",
+   "src/labels.js::sendGift"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/courier.js::cancelShipment"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/courier.js::fetchShipment",
+   "src/courier.js::recipientName",
+   "src/labels.js::trackingLabel",
+   "src/labels.js::labelText",
+   "src/labels.js::isDelivered"
+  ]
+ },
+ {
+  "language": "javascript",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "go",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "labels.go::TrackingLabel",
+   "labels.go::LabelText"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "courier.go::RecipientName"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "labels.go::IsDelivered"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "courier.go::ShippingQuote"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "courier.go::CreateShipment",
+   "labels.go::SendGift"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "courier.go::CancelShipment"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "go",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "courier.go::FetchShipment",
+   "courier.go::RecipientName",
+   "labels.go::TrackingLabel",
+   "labels.go::LabelText",
+   "labels.go::IsDelivered"
+  ]
+ },
+ {
+  "language": "go",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "java",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "src/Labels.java::trackingLabel",
+   "src/Labels.java::labelText"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "src/Courier.java::recipientName"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "src/Labels.java::isDelivered"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "src/Courier.java::shippingQuote"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "src/Courier.java::createShipment",
+   "src/Labels.java::sendGift"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/Courier.java::cancelShipment"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "java",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/Courier.java::fetchShipment",
+   "src/Courier.java::recipientName",
+   "src/Labels.java::trackingLabel",
+   "src/Labels.java::labelText",
+   "src/Labels.java::isDelivered"
+  ]
+ },
+ {
+  "language": "java",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "Labels.cs::TrackingLabel",
+   "Labels.cs::LabelText"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "Courier.cs::RecipientName"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "Labels.cs::IsDelivered"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "Courier.cs::ShippingQuote"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "Courier.cs::CreateShipment",
+   "Labels.cs::SendGift"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "Courier.cs::CancelShipment"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "Courier.cs::FetchShipment",
+   "Courier.cs::RecipientName",
+   "Labels.cs::TrackingLabel",
+   "Labels.cs::LabelText",
+   "Labels.cs::IsDelivered"
+  ]
+ },
+ {
+  "language": "csharp",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "lib/labels.rb::tracking_label",
+   "lib/labels.rb::label_text"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "lib/courier.rb::recipient_name"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "lib/labels.rb::delivered?"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "lib/courier.rb::shipping_quote"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "lib/courier.rb::create_shipment",
+   "lib/labels.rb::send_gift"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "lib/courier.rb::cancel_shipment"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "lib/courier.rb::fetch_shipment",
+   "lib/courier.rb::recipient_name",
+   "lib/labels.rb::tracking_label",
+   "lib/labels.rb::label_text",
+   "lib/labels.rb::delivered?"
+  ]
+ },
+ {
+  "language": "ruby",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ },
+ {
+  "language": "php",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "tracking_number",
+  "affected": [
+   "src/Labels.php::trackingLabel",
+   "src/Labels.php::labelText"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "full_name",
+  "affected": [
+   "src/Courier.php::recipientName"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "status",
+  "affected": [
+   "src/Labels.php::isDelivered"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "GET /rates/{zone}",
+  "field": "amount",
+  "affected": [
+   "src/Courier.php::shippingQuote"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "POST /shipments",
+  "field": null,
+  "affected": [
+   "src/Courier.php::createShipment",
+   "src/Labels.php::sendGift"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "DELETE /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/Courier.php::cancelShipment"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "GET /shipments",
+  "field": null,
+  "affected": []
+ },
+ {
+  "language": "php",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": null,
+  "affected": [
+   "src/Courier.php::fetchShipment",
+   "src/Courier.php::recipientName",
+   "src/Labels.php::trackingLabel",
+   "src/Labels.php::labelText",
+   "src/Labels.php::isDelivered"
+  ]
+ },
+ {
+  "language": "php",
+  "operation": "GET /shipments/{shipment_id}",
+  "field": "total_cost",
+  "affected": []
+ }
+]

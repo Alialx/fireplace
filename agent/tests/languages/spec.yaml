@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info: {title: Courier, version: "1"}
+paths:
+  /shipments:
+    get:
+      responses: {"200": {description: ok, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: "#/components/schemas/Shipment"}}, next_page: {type: string}}}}}}}
+    post:
+      responses: {"201": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Shipment"}}}}}
+  /shipments/{shipment_id}:
+    get:
+      responses: {"200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Shipment"}}}}}
+    delete:
+      responses: {"204": {description: gone}}
+  /rates/{zone}:
+    get:
+      responses: {"200": {description: ok, content: {application/json: {schema: {type: object, properties: {amount: {type: number}, currency: {type: string}, delivery_days: {type: integer}}}}}}}
+components:
+  schemas:
+    Shipment:
+      type: object
+      properties:
+        id: {type: string}
+        tracking_number: {type: string}
+        status: {type: string}
+        total_cost: {type: number}
+        recipient: {type: object, properties: {full_name: {type: string}, postal_code: {type: string}}}

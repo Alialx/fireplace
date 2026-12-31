@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { AgentId } from "@/components/agent-link";
 import { Flame, type FlameKind, Hearth, HomeAgent } from "@/components/flame";
+import { JobQueue } from "@/components/job-queue";
 import { Recorded } from "@/components/recorded";
 import { Summary } from "@/components/summary";
 import { useNotes } from "@/components/use-notes";
@@ -97,6 +98,7 @@ export function AgentsView({ repositories, runs }: { repositories: Repository[];
             <p>One flame is one Sprite, deleted after its job. The repository&apos;s code only runs here.</p>
             <div className="team">{AGENTS.filter(({ id }) => TEMPORARY[id]).map(button)}</div>
           </section>
+          <JobQueue />
         </div>
         <div className="notes">
           <Summary

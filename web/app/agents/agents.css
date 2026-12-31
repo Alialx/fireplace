@@ -19,7 +19,29 @@
 .details .where { display: inline-block; margin: .4rem 0 .2rem; padding: .15rem .7rem; border-radius: 99px; background: #ece8fb; font-size: .85rem; font-weight: 600; }
 .details .where.temporary { background: #ffe9d6; }
 @media (prefers-reduced-motion: no-preference) { .agent .flame.asleep { animation: bounce 3s ease-in-out infinite; } }
+.job-queue { margin-top: 1rem; padding: .9rem 1.1rem; border: 2px solid #d9d6e8; border-radius: 1rem; background: #fff; }
+.job-queue h2 { margin: 0; font-size: 1.2rem; }
+.job-queue p { margin: .15rem 0 .7rem; color: #55536a; font-size: .85rem; }
+.job-queue ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem; margin: 0; padding: 0; list-style: none; }
+.job-queue li { position: relative; padding: .5rem .7rem; border-radius: .7rem; background: #f7f5fe; }
+.job-queue li + li::before { content: "→"; position: absolute; top: 50%; left: -1.6rem; width: 1.6rem; color: #d9641c; font-weight: 700; text-align: center; transform: translateY(-50%); }
+.job-queue li strong { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; font-size: .95rem; }
+.job-queue li small { display: block; color: #55536a; font-size: .85rem; line-height: 1.35; }
+.job-queue .queue, .job-queue .worker { background: #ffe9d6; }
+.tickets { display: flex; gap: 3px; }
+.tickets i { width: 9px; height: 12px; border: 2px solid #1d1b3b; border-radius: 3px; background: #ffd27a; }
+.job-queue .retry { margin: .6rem 0 0; }
+/* The first job leaves the queue, then the worker has it. */
+@media (prefers-reduced-motion: no-preference) {
+  .queue .tickets i:last-child { animation: leave 4s ease-in-out infinite; }
+  .worker .tickets i { animation: arrive 4s ease-in-out infinite; }
+}
+@keyframes leave { 0%, 35% { opacity: 1; transform: none; } 50%, 90% { opacity: 0; transform: translateX(14px); } 91% { opacity: 0; transform: none; } }
+@keyframes arrive { 0%, 45% { opacity: 0; transform: translateX(-14px); } 60%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
 @media (max-width: 40rem) {
+  .job-queue { padding: .8rem; }
+  .job-queue ol { grid-template-columns: minmax(0, 1fr); }
+  .job-queue li + li::before { content: "↓"; top: -1.6rem; left: 0; width: 100%; line-height: 1.6rem; transform: none; }
   .sprite-home { padding: .8rem; }
   .team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .temporary .team { grid-template-columns: minmax(0, 1fr); }
